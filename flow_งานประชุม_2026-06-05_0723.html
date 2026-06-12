@@ -1,0 +1,3539 @@
+<html lang="th"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow การทำงาน — ระบบบัญชี</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent1: #4f8ef7;
+    --accent2: #38d9a9;
+    --accent3: #ffd43b;
+    --accent4: #ff7c5c;
+    --text: #e8ecf8;
+    --text2: #8b92b8;
+    --node-bg: #1e2235;
+    --node-border: #3a4070;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #12152a 0%, #1a1f3a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+  }
+  .logo-text { font-size: 15px; font-weight: 600; }
+  .logo-sub { font-size: 11px; color: var(--text2); }
+
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 7px 14px; border-radius: 8px;
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    cursor: pointer; border: none; transition: all 0.16s;
+    white-space: nowrap;
+  }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text2); }
+  .btn-outline:hover { border-color: var(--accent1); color: var(--accent1); background: rgba(79,142,247,0.07); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent1), #3a6fd8); color: #fff; box-shadow: 0 4px 12px rgba(79,142,247,0.3); }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-success { background: linear-gradient(135deg, var(--accent2), #2aaa82); color: #0a1a14; box-shadow: 0 4px 12px rgba(56,217,169,0.25); }
+  .btn-success:hover { transform: translateY(-1px); }
+  .btn-danger { background: transparent; border: 1px solid rgba(255,124,92,0.3); color: var(--accent4); }
+  .btn-danger:hover { background: rgba(255,124,92,0.1); }
+  .btn-sm { padding: 4px 10px; font-size: 11.5px; border-radius: 6px; }
+
+  /* TABS BAR */
+  .tabs-wrapper {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: stretch;
+    overflow-x: auto;
+    position: sticky; top: 65px; z-index: 90;
+  }
+  .tabs-wrapper::-webkit-scrollbar { height: 3px; }
+  .tabs-wrapper::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .tabs-list { display: flex; gap: 2px; padding: 0 12px; flex: 1; align-items: stretch; }
+
+  .tab {
+    display: flex; align-items: center; gap: 6px;
+    padding: 12px 16px;
+    font-size: 13px; font-weight: 500; color: var(--text2);
+    cursor: pointer; border: none; background: none;
+    font-family: inherit;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap; transition: all 0.16s;
+    position: relative;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); }
+
+  .tab-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .tab-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+
+  .tab-rename-input {
+    background: var(--node-bg); border: 1px solid var(--accent1);
+    border-radius: 4px; color: var(--text); font-family: inherit;
+    font-size: 13px; padding: 1px 6px; width: 120px; outline: none;
+  }
+
+  .tab-del {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: transparent; border: none; color: var(--text2);
+    font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s;
+    flex-shrink: 0;
+  }
+  .tab:hover .tab-del { opacity: 1; }
+  .tab-del:hover { background: rgba(255,124,92,0.2); color: var(--accent4); }
+
+  /* Add Sheet button in tab bar */
+  .tab-add-btn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 12px 14px;
+    font-size: 13px; color: var(--text2);
+    cursor: pointer; border: none; background: none;
+    font-family: inherit; white-space: nowrap;
+    border-left: 1px solid var(--border);
+    transition: all 0.16s; flex-shrink: 0;
+  }
+  .tab-add-btn:hover { color: var(--accent2); background: rgba(56,217,169,0.05); }
+
+  /* MAIN */
+  main { padding: 24px; }
+  .sheet { display: none; }
+  .sheet.active { display: block; }
+
+  /* SHEET HEADER */
+  .flow-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 20px; gap: 12px; flex-wrap: wrap;
+  }
+
+  .flow-title-area { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .sheet-title-display {
+    font-size: 19px; font-weight: 600; cursor: pointer;
+    padding: 3px 6px; border-radius: 6px;
+    border: 1px solid transparent; transition: border 0.15s;
+  }
+  .sheet-title-display:hover { border-color: var(--border); }
+
+  .sheet-title-input {
+    font-size: 19px; font-weight: 600;
+    background: var(--node-bg); border: 1px solid var(--accent1);
+    border-radius: 6px; color: var(--text); font-family: inherit;
+    padding: 3px 8px; outline: none; width: 280px;
+  }
+
+  .sheet-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* LEGEND */
+  .legend {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    margin-bottom: 18px; padding: 10px 14px;
+    background: var(--surface2); border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* FLOW CANVAS */
+  .flow-canvas {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 20px;
+    min-height: 180px;
+    overflow-x: auto;
+  }
+
+  .flow-lane { display: flex; flex-direction: column; align-items: center; }
+
+  /* NODE */
+  .node-wrapper { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 520px; }
+
+  .node {
+    position: relative;
+    background: var(--node-bg);
+    border: 1.5px solid var(--node-border);
+    border-radius: 12px;
+    padding: 13px 18px;
+    width: 100%; max-width: 520px;
+    transition: all 0.18s; cursor: pointer;
+  }
+  .node:hover { border-color: var(--accent1); box-shadow: 0 0 0 3px rgba(79,142,247,0.1); }
+  .node.editing { border-color: var(--accent1); box-shadow: 0 0 0 4px rgba(79,142,247,0.13); }
+
+  .node-actor { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
+  .node-text { font-size: 13.5px; line-height: 1.65; color: var(--text); }
+  .node-note { font-size: 11px; color: var(--text2); margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); line-height: 1.5; }
+
+  .edit-controls { display: none; margin-top: 8px; gap: 6px; justify-content: flex-end; }
+  .node.editing .edit-controls { display: flex; }
+
+  .node-del {
+    position: absolute; top: 7px; right: 7px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: transparent; border: none; color: var(--text2);
+    font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .node:hover .node-del { opacity: 1; }
+  .node-del:hover { background: rgba(255,124,92,0.15); color: var(--accent4); }
+
+  /* MOVE CONTROLS */
+  .node-move-controls {
+    position: absolute; top: 6px; left: 8px;
+    display: flex; align-items: center; gap: 3px;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .node:hover .node-move-controls { opacity: 1; }
+  .node-move-btn {
+    width: 20px; height: 20px; border-radius: 5px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text2); font-size: 10px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; padding: 0; line-height: 1;
+  }
+  .node-move-btn:hover:not(:disabled) { background: var(--accent1); border-color: var(--accent1); color: #fff; }
+  .node-move-btn:disabled { opacity: 0.25; cursor: default; }
+  .node-move-pos { font-size: 9.5px; color: var(--text2); min-width: 22px; text-align: center; }
+
+  /* MOVE MODAL */
+  .move-modal { width: 340px; }
+  .move-pos-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  .move-pos-btn {
+    padding: 8px 4px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: var(--node-bg); color: var(--text2);
+    font-family: inherit; font-size: 12px; cursor: pointer;
+    text-align: center; transition: all 0.15s;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .move-pos-btn:hover { border-color: var(--accent1); color: var(--accent1); background: rgba(79,142,247,0.08); }
+  .move-pos-btn.current { border-color: var(--accent2); color: var(--accent2); background: rgba(56,217,169,0.1); cursor: default; }
+  .move-pos-btn .pos-num { font-size: 16px; font-weight: 700; }
+  .move-pos-btn .pos-text { font-size: 9px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+
+  /* ARROW */
+  .arrow { display: flex; flex-direction: column; align-items: center; padding: 3px 0; }
+  .arrow-line { width: 2px; height: 22px; opacity: 0.5; }
+  .arrow-head { font-size: 14px; opacity: 0.75; margin-top: -2px; }
+  .arrow-label-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+  .arrow-label { font-size: 10px; color: var(--text2); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; margin: 1px 0; white-space: nowrap; }
+  .arrow-label-set { font-weight: 600; }
+  .arrow-label-empty { opacity: 0; transition: opacity 0.15s; font-style: italic; }
+  .arrow:hover .arrow-label-empty { opacity: 1; }
+  .arrow:hover .arrow-label-set { box-shadow: 0 0 0 2px rgba(79,142,247,0.25); }
+
+  /* Arrow inline editor */
+  .arrow-editor {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 50;
+    background: var(--surface); border: 1.5px solid var(--accent1);
+    border-radius: 8px; padding: 6px 8px;
+    display: flex; align-items: center; gap: 5px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.4);
+    min-width: 190px;
+  }
+  .arrow-editor input {
+    background: var(--node-bg); border: 1px solid var(--border);
+    border-radius: 5px; color: var(--text); font-family: inherit;
+    font-size: 12px; padding: 3px 7px; outline: none; width: 120px;
+    flex: 1;
+  }
+  .arrow-editor input:focus { border-color: var(--accent1); }
+  .arrow-editor-ok {
+    background: var(--accent1); border: none; border-radius: 5px;
+    color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 600;
+    padding: 3px 9px; cursor: pointer; white-space: nowrap;
+  }
+  .arrow-editor-ok:hover { background: #3a6fd8; }
+  .arrow-editor-clear {
+    background: transparent; border: 1px solid var(--border);
+    border-radius: 5px; color: var(--text2); font-size: 11px;
+    padding: 3px 7px; cursor: pointer; white-space: nowrap;
+  }
+  .arrow-editor-clear:hover { color: var(--accent4); border-color: var(--accent4); }
+
+  /* SPLIT BRANCH */
+  .split-container {
+    display: flex; align-items: flex-start; justify-content: center;
+    width: 100%; position: relative; gap: 0;
+  }
+  .split-branch {
+    display: flex; flex-direction: column; align-items: center;
+    flex: 1; min-width: 0; position: relative;
+  }
+  .split-branch-label {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 3px 12px; border-radius: 12px; margin-bottom: 5px;
+    white-space: nowrap;
+  }
+  .split-branch-left .split-branch-label { background: rgba(56,217,169,0.15); color: var(--accent2); border: 1px solid rgba(56,217,169,0.3); }
+  .split-branch-right .split-branch-label { background: rgba(255,212,59,0.13); color: var(--accent3); border: 1px solid rgba(255,212,59,0.3); }
+  .split-divider {
+    width: 1.5px; background: var(--border); align-self: stretch;
+    flex-shrink: 0; margin: 0 4px; opacity: 0.5;
+  }
+  .split-arrow-row {
+    display: flex; align-items: flex-start; width: 100%;
+    position: relative; margin: 0;
+  }
+  .split-arrow-col {
+    display: flex; flex-direction: column; align-items: center;
+    flex: 1; min-width: 0;
+  }
+  .split-join-arrow {
+    display: flex; flex-direction: column; align-items: center;
+    margin: 0 auto;
+  }
+  /* badge on node showing it has a split below */
+  .split-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 9.5px; background: rgba(79,142,247,0.12); color: var(--accent1);
+    border: 1px solid rgba(79,142,247,0.3); border-radius: 10px;
+    padding: 1px 7px; margin-top: 5px; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .split-badge:hover { background: rgba(79,142,247,0.22); }
+  .node.has-split { border-style: dashed; }
+  .btn-split { background: linear-gradient(135deg, rgba(56,217,169,0.15), rgba(79,142,247,0.15)); border: 1px solid rgba(79,142,247,0.35); color: var(--accent1); }
+  .btn-split:hover { background: rgba(79,142,247,0.2); }
+
+  /* ADD NODE BUTTON */
+  .add-node-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 9px 16px;
+    background: transparent; border: 1.5px dashed var(--border);
+    border-radius: 10px; color: var(--text2);
+    font-family: inherit; font-size: 13px;
+    cursor: pointer; width: 100%; max-width: 520px;
+    justify-content: center; margin: 3px 0;
+    transition: all 0.16s;
+  }
+  .add-node-btn:hover { border-color: var(--accent2); color: var(--accent2); background: rgba(56,217,169,0.04); }
+
+  /* RECOGNITION TABLE */
+  .recognition-section { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .rec-header { padding: 13px 18px; background: var(--surface2); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .rec-table { width: 100%; border-collapse: collapse; }
+  .rec-table th, .rec-table td { padding: 9px 15px; text-align: left; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .rec-table th { background: rgba(79,142,247,0.05); color: var(--text2); font-weight: 500; font-size: 12px; }
+  .rec-table tr:last-child td { border-bottom: none; }
+
+  /* FORM ELEMENTS */
+  .form-input, .form-textarea {
+    width: 100%; background: var(--node-bg);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 11px; font-family: inherit; font-size: 13px;
+    color: var(--text); outline: none; transition: border 0.15s;
+  }
+  .form-input:focus, .form-textarea:focus { border-color: var(--accent1); }
+  .form-textarea { resize: vertical; min-height: 72px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; backdrop-filter: blur(4px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px;
+    width: 400px; max-width: 92vw;
+    animation: slideUp 0.18s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11.5px; color: var(--text2); margin-bottom: 4px; }
+  .modal-actions { display: flex; gap: 7px; justify-content: flex-end; margin-top: 18px; }
+
+  /* ADD SHEET MODAL */
+  .add-sheet-modal { width: 340px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 22px; right: 22px;
+    background: var(--accent2); color: #0a1a14;
+    padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600;
+    transform: translateY(50px); opacity: 0;
+    transition: all 0.28s; z-index: 300;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ACTORS BAR */
+  .actors-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    min-height: 44px;
+  }
+  .actors-bar-label {
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    text-transform: uppercase; letter-spacing: 0.07em;
+    white-space: nowrap; flex-shrink: 0;
+    margin-right: 2px;
+  }
+  .actor-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 11px; border-radius: 20px;
+    font-size: 12.5px; font-weight: 500;
+    border: 1px solid; white-space: nowrap;
+    animation: chipIn 0.2s ease;
+  }
+  @keyframes chipIn {
+    from { transform: scale(0.8); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  .actor-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .actors-empty { font-size: 12px; color: var(--text2); font-style: italic; }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* RECOGNITION NOTE SECTION */
+  .rec-section {
+    margin-top: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .rec-toggle-bar {
+    padding: 12px 18px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer; user-select: none;
+    transition: background 0.15s;
+  }
+  .rec-toggle-bar:hover { background: #272b40; }
+  .rec-toggle-arrow { font-size: 10px; color: var(--text2); margin-left: auto; transition: transform 0.2s; }
+  .rec-section.open .rec-toggle-arrow,
+  .notes-section.open .rec-toggle-arrow { transform: rotate(180deg); }
+  .rec-body { display: none; }
+  .rec-section.open .rec-body,
+  .notes-section.open .rec-body { display: block; }
+
+  .rec-table { width: 100%; border-collapse: collapse; }
+  .rec-table th, .rec-table td { padding: 9px 15px; text-align: left; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .rec-table th { background: rgba(79,142,247,0.05); color: var(--text2); font-weight: 500; font-size: 12px; }
+  .rec-table tr:last-child td { border-bottom: none; }
+  .rec-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .rec-label-cell { display: flex; align-items: center; gap: 6px; }
+  .rec-label-text { font-weight: 600; }
+  .rec-row-del {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: transparent; border: none; color: var(--text2);
+    font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s; flex-shrink: 0;
+  }
+  .rec-table tr:hover .rec-row-del { opacity: 1; }
+  .rec-row-del:hover { background: rgba(255,124,92,0.15); color: var(--accent4); }
+
+  .rec-inline-edit { display: flex; align-items: center; gap: 5px; }
+  .rec-inline-edit input, .rec-inline-edit select {
+    background: var(--node-bg); border: 1px solid var(--accent1);
+    border-radius: 5px; color: var(--text); font-family: inherit;
+    font-size: 12px; padding: 3px 7px; outline: none;
+  }
+  .rec-inline-edit input { flex: 1; }
+  .rec-inline-edit select { min-width: 120px; }
+
+  .rec-add-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 18px;
+    border-top: 1px dashed var(--border);
+    background: rgba(79,142,247,0.03);
+  }
+  .rec-add-row select, .rec-add-row input {
+    background: var(--node-bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-family: inherit;
+    font-size: 12.5px; padding: 5px 10px; outline: none;
+    transition: border 0.15s;
+  }
+  .rec-add-row select:focus, .rec-add-row input:focus { border-color: var(--accent1); }
+  .rec-add-row select { min-width: 130px; }
+  .rec-add-row input { flex: 1; }
+  .rec-add-confirm {
+    background: var(--accent1); border: none; border-radius: 6px;
+    color: #fff; font-family: inherit; font-size: 12px; font-weight: 600;
+    padding: 5px 12px; cursor: pointer; white-space: nowrap;
+    transition: background 0.15s; flex-shrink: 0;
+  }
+  .rec-add-confirm:hover { background: #3a6fd8; }
+  .rec-empty {
+    padding: 16px 18px; font-size: 12.5px; color: var(--text2); font-style: italic;
+  }
+
+  /* Editable cell */
+  .rec-cell-edit {
+    background: var(--node-bg); border: 1px solid var(--accent1);
+    border-radius: 5px; color: var(--text); font-family: inherit;
+    font-size: 13px; padding: 3px 8px; outline: none; width: 100%;
+  }
+
+
+  /* NOTES SECTION */
+  .notes-section {
+    margin-top: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .notes-list { padding: 6px 10px 2px; }
+  .note-row {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+    border-radius: 6px;
+    transition: background 0.12s;
+  }
+  .note-row:last-child { border-bottom: none; }
+  .note-row:hover { background: rgba(255,255,255,0.03); }
+  .note-row-content { flex: 1; white-space: pre-wrap; word-break: break-word; }
+  .note-row-del {
+    flex-shrink: 0; margin-top: 2px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: transparent; border: none; color: var(--text2);
+    font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .note-row:hover .note-row-del { opacity: 1; }
+  .note-row-del:hover { background: rgba(255,124,92,0.15); color: var(--accent4); }
+
+  /* Editable th header */
+  .rec-th-text {
+    cursor: pointer;
+    padding: 2px 4px; border-radius: 4px;
+    border: 1px solid transparent; transition: border 0.15s;
+    display: inline-block;
+  }
+  .rec-th-text:hover { border-color: var(--border); }
+
+  /* ===== PRINT STYLES ===== */
+  @media print {
+    @page { size: A4; margin: 15mm 12mm 18mm 12mm; }
+
+    body { background: #fff !important; color: #111 !important; font-family: 'Sarabun', sans-serif; }
+
+    header, .tabs-wrapper, main, .toast, .modal-overlay,
+    #fileImport, .btn, .node-del, .node-move-controls,
+    .edit-controls, .legend, .add-node-btn, .arrow-editor,
+    .rec-add-row, .rec-toggle-bar, .actors-bar,
+    .sheet-actions, .flow-header .sheet-actions { display: none !important; }
+
+    #printArea { display: block !important; }
+
+    .print-page {
+      page-break-after: always;
+      padding: 0;
+    }
+    .print-page:last-child { page-break-after: avoid; }
+
+    .print-header {
+      border-bottom: 2.5px solid #111;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .print-title { font-size: 17pt; font-weight: 700; margin-bottom: 3px; }
+    .print-subtitle { font-size: 10pt; color: #555; }
+    .print-date { font-size: 9pt; color: #666; text-align: right; }
+
+    .print-flow-title {
+      font-size: 13pt; font-weight: 700;
+      background: #f0f0f0; padding: 6px 12px;
+      border-left: 4px solid #2255cc;
+      margin-bottom: 12px;
+    }
+
+    .print-step {
+      display: flex; gap: 10px; align-items: flex-start;
+      margin-bottom: 8px;
+      break-inside: avoid;
+    }
+    .print-step-num {
+      min-width: 26px; height: 26px; border-radius: 50%;
+      background: #2255cc; color: #fff;
+      font-size: 10pt; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+    .print-step-body { flex: 1; border: 1px solid #ddd; border-radius: 6px; padding: 7px 11px; }
+    .print-step-actor { font-size: 8pt; font-weight: 700; color: #2255cc; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
+    .print-step-text { font-size: 10.5pt; line-height: 1.6; white-space: pre-wrap; }
+    .print-step-note { font-size: 9pt; color: #555; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #ccc; }
+
+    .print-arrow { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 3px 0; }
+    .print-arrow-line { width: 1.5px; height: 18px; background: #aaa; }
+    .print-arrow-label { font-size: 8.5pt; color: #2255cc; background: #eef2ff; border: 1px solid #c7d3f5; border-radius: 4px; padding: 1px 7px; }
+    .print-arrow-head { color: #888; font-size: 11pt; }
+
+    .print-rec-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 9.5pt; }
+    .print-rec-table th { background: #f0f4ff; font-weight: 600; }
+    .print-rec-table th, .print-rec-table td { border: 1px solid #ccc; padding: 5px 9px; }
+
+    .print-sig-section { margin-top: 22px; break-inside: avoid; }
+    .print-sig-title { font-size: 10pt; font-weight: 700; margin-bottom: 10px; border-top: 1.5px solid #111; padding-top: 10px; }
+    .print-sig-grid { display: flex; gap: 0; }
+    .print-sig-box { flex: 1; border: 1px solid #ccc; padding: 10px 12px 28px; text-align: center; }
+    .print-sig-line { border-bottom: 1px solid #555; margin: 30px 14px 6px; }
+    .print-sig-name { font-size: 9.5pt; min-height: 16px; }
+    .print-sig-label { font-size: 8.5pt; color: #555; }
+
+    .print-notes-section { margin-top: 10px; break-inside: avoid; }
+
+    /* Split branch print styles */
+    .print-split-wrap { display: flex; gap: 0; margin: 6px 0 10px; break-inside: avoid; }
+    .print-split-col { flex: 1; border-radius: 7px; padding: 8px 10px; }
+    .print-split-col-left { border: 1.5px solid #1a9c6e; background: #f0faf7; margin-right: 5px; }
+    .print-split-col-right { border: 1.5px solid #b5860d; background: #fdfaf0; margin-left: 5px; }
+    .print-split-label { font-size: 8pt; font-weight: 700; border-radius: 10px; padding: 1px 8px; display: inline-block; margin-bottom: 6px; }
+    .print-split-label-left { color: #1a9c6e; background: #d4f4ea; border: 1px solid #a3e6ce; }
+    .print-split-label-right { color: #b5860d; background: #fef3cd; border: 1px solid #f0d080; }
+    .print-notes-title { font-size: 10pt; font-weight: 700; margin-bottom: 6px; }
+    .print-note-row { font-size: 9.5pt; padding: 3px 0 3px 10px; border-left: 3px solid #ffd43b; margin-bottom: 4px; }
+  }
+
+  #printArea { display: none; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <div>
+      <div class="logo-text">Flow การทำงาน</div>
+      <div class="logo-sub">ระบบบัญชีและการเงิน</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-outline" onclick="openImport()">📂 เปิดไฟล์</button>
+    <button class="btn btn-primary" onclick="openPrintModal()">🖨️ ปริ้นใบสรุป</button>
+    <button class="btn btn-success" onclick="exportFile()">💾 บันทึกไฟล์ใหม่</button>
+  </div>
+</header>
+
+<!-- TABS BAR (dynamic) -->
+<div class="tabs-wrapper">
+  <div class="tabs-list" id="tabsList"><button class="tab active" data-idx="0" style="border-bottom-color: rgb(79, 142, 247);">
+      <span class="tab-dot" style="background:#4f8ef7"></span>
+      <span class="tab-label" id="tablabel-0">🪙 Flow 1: การเบิกเงิน</span>
+      <button class="tab-del" onclick="deleteSheet(0,event)" title="ลบชีทนี้">✕</button>
+    </button><button class="tab" data-idx="1" style="border-bottom-color: transparent;">
+      <span class="tab-dot" style="background:#38d9a9"></span>
+      <span class="tab-label" id="tablabel-1">🛍️ Flow 2: สินค้าในประเทศ</span>
+      <button class="tab-del" onclick="deleteSheet(1,event)" title="ลบชีทนี้">✕</button>
+    </button><button class="tab" data-idx="2" style="border-bottom-color: transparent;">
+      <span class="tab-dot" style="background:#ffd43b"></span>
+      <span class="tab-label" id="tablabel-2">🌏 Flow 3: สินค้าต่างประเทศ</span>
+      <button class="tab-del" onclick="deleteSheet(2,event)" title="ลบชีทนี้">✕</button>
+    </button><button class="tab" data-idx="3" style="border-bottom-color: transparent;">
+      <span class="tab-dot" style="background:#ff7c5c"></span>
+      <span class="tab-label" id="tablabel-3">📄 Flow 4: ค่าใช้จ่ายทั่วไป</span>
+      <button class="tab-del" onclick="deleteSheet(3,event)" title="ลบชีทนี้">✕</button>
+    </button><button class="tab" data-idx="4" style="border-bottom-color: transparent;">
+      <span class="tab-dot" style="background:#c084fc"></span>
+      <span class="tab-label" id="tablabel-4">📋 Flow 5 : การเปิด PO พลัสกอล์ฟ</span>
+      <button class="tab-del" onclick="deleteSheet(4,event)" title="ลบชีทนี้">✕</button>
+    </button></div>
+  <button class="tab-add-btn" onclick="openAddSheet()" title="เพิ่มชีทใหม่">
+    ＋ เพิ่มชีท
+  </button>
+</div>
+
+<main id="mainContent"><div class="sheet active" id="sheet-0">
+    <div class="flow-header">
+      <div class="flow-title-area">
+        <span style="font-size:22px">🪙</span>
+        <span class="sheet-title-display" id="stitle-0" ondblclick="startRenameSheet(0)" title="ดับเบิ้ลคลิกเพื่อแก้ไขชื่อ">Flow 1: การเบิกเงิน</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline btn-sm" onclick="openAddNode(0)">+ เพิ่มขั้นตอน</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSheet(0,event)">🗑 ลบชีทนี้</button>
+      </div>
+    </div>
+    <div class="actors-bar" id="actors-0"><span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span><span class="actor-chip" style="background:rgba(244,114,182,0.11);border-color:rgba(244,114,182,0.3);color:#f472b6">
+      <span class="actor-chip-dot" style="background:#f472b6"></span>ผู้เบิกเงิน
+    </span><span class="actor-chip" style="background:rgba(244,114,182,0.11);border-color:rgba(244,114,182,0.3);color:#f472b6">
+      <span class="actor-chip-dot" style="background:#f472b6"></span>ผู้ทำเบิก
+    </span><span class="actor-chip" style="background:rgba(52,211,153,0.11);border-color:rgba(52,211,153,0.3);color:#34d399">
+      <span class="actor-chip-dot" style="background:#34d399"></span>แผนกบัญชี
+    </span></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#4f8ef7"></div>คลิก = แก้ไข</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>+ เพิ่มขั้นตอน</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Hover → ✕ = ลบ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>ดับเบิ้ลคลิกชื่อ = เปลี่ยนชื่อ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>คลิก node → ⑂ เพิ่มสาขาซ้าย-ขวา</div>
+    </div>
+    <div class="flow-canvas"><div class="flow-lane" id="lane-0"><div class="node-wrapper"><div class="node has-split" data-idx="0">
+      <button class="node-del" onclick="deleteNode(0,0,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-0-0">
+        <button class="node-move-btn" onclick="openMoveNode(0,0,event,'up')" title="เลื่อนขึ้น" disabled="">▲</button>
+        <span class="node-move-pos">1/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(0,0,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#4f8ef7">ผู้เบิกเงิน</div>
+      <div class="node-text" id="ntext-0-0">จัดเตรียมเอกสารสำหรับการเบิกเงิน</div>
+      
+      <div class="split-badge" onclick="openSplitModal(0,0,event)">⑂ แยกสาขา: เบิกเงินสดย่อย (≤ 1,000) / ตีเช็คตามรอบ (&gt; 1,000)</div>
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(0,0)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(0,0)">บันทึก</button>
+      </div>
+    </div></div><div style="width: 100%; max-width: 680px;"><div style="display: flex; justify-content: center; align-items: flex-start; width: 100%; position: relative; margin-top: 2px;"><div style="display: flex; flex-direction: column; align-items: center; flex: 1 1 0%;">
+    <div style="display:flex;align-items:center;gap:0;width:100%;justify-content:flex-end;">
+      <div style="height:2px;background:#38d9a9;opacity:0.5;flex:1;margin-top:10px;margin-right:0"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="arrow-line" style="background:#38d9a9;height:18px"></div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div>
+    </div></div><div style="display: flex; flex-direction: column; align-items: center; flex: 1 1 0%;">
+    <div style="display:flex;align-items:center;gap:0;width:100%;justify-content:flex-start;">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="arrow-line" style="background:#ffd43b;height:18px"></div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div>
+      <div style="height:2px;background:#ffd43b;opacity:0.5;flex:1;margin-top:10px;margin-left:0"></div>
+    </div></div></div><div class="split-container"><div class="split-branch split-branch-left" style="padding: 0px 8px;"><div class="split-branch-label">เบิกเงินสดย่อย (≤ 1,000)</div><div class="node" style="max-width: 280px;">
+    <button class="node-del" onclick="deleteSplitNode(0,0,'L',0,event)" title="ลบ">✕</button>
+    <div class="node-actor" style="color:#38d9a9">ผู้เบิกเงิน</div>
+    <div class="node-text">เอกสารประกอบการเบิกเงิน<br>-ใบเบิกเงินสดย่อย (ต้องเขียนแผนกจัดสรรด้วย)<br>-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)<br>*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง<br>-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)<br>-รูปถ่ายสินค้า(ถ้ามี)</div>
+    
+    <div class="edit-controls">
+      <button class="btn btn-outline btn-sm" onclick="cancelSplitEdit(0,0)">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveSplitNode(0,0,'L',0)">บันทึก</button>
+    </div>
+  </div><div class="arrow" title="คลิกแก้ไขป้าย" style="cursor: pointer; position: relative;"><div class="arrow-line" style="background:#38d9a9"></div>
+        <div class="arrow-label-wrap" id="splitarrow-0-0-L-1">
+          <div class="arrow-label arrow-label-set" style="border-color:#38d9a9;color:#38d9a9">ตรวจสอบเอกสารการเบิกเงิน</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div></div><div class="node" style="max-width: 280px;">
+    <button class="node-del" onclick="deleteSplitNode(0,0,'L',1,event)" title="ลบ">✕</button>
+    <div class="node-actor" style="color:#38d9a9">แผนกบัญชี</div>
+    <div class="node-text">ดำเนินการจ่ายเงินสดย่อย</div>
+    <div class="node-note">📌 หากเอกสารไม่เรียบร้อย แผนกบัญชีจะตีกลับทันทีและต้องทำการเบิกใหม่</div>
+    <div class="edit-controls">
+      <button class="btn btn-outline btn-sm" onclick="cancelSplitEdit(0,0)">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveSplitNode(0,0,'L',1)">บันทึก</button>
+    </div>
+  </div><button class="add-node-btn" style="font-size: 11.5px; padding: 6px 10px; margin-top: 5px; border-color: rgba(56, 217, 169, 0.4); color: rgb(56, 217, 169);">+ เพิ่มขั้นตอน (ซ้าย)</button></div><div class="split-divider"></div><div class="split-branch split-branch-right" style="padding: 0px 8px;"><div class="split-branch-label">ตีเช็คตามรอบ (&gt; 1,000)</div><div class="node" style="max-width: 280px;">
+    <button class="node-del" onclick="deleteSplitNode(0,0,'R',0,event)" title="ลบ">✕</button>
+    <div class="node-actor" style="color:#ffd43b">ผู้เบิกเงิน</div>
+    <div class="node-text">เอกสารประกอบการเบิกเงิน<br>-ใบเบิกเงินสดย่อย<br>-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)<br>*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง<br>-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)<br>-รูปถ่ายสินค้า(ถ้ามี)</div>
+    
+    <div class="edit-controls">
+      <button class="btn btn-outline btn-sm" onclick="cancelSplitEdit(0,0)">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveSplitNode(0,0,'R',0)">บันทึก</button>
+    </div>
+  </div><div class="arrow" title="คลิกแก้ไขป้าย" style="cursor: pointer; position: relative;"><div class="arrow-line" style="background:#ffd43b"></div>
+        <div class="arrow-label-wrap" id="splitarrow-0-0-R-1">
+          <div class="arrow-label arrow-label-set" style="border-color:#ffd43b;color:#ffd43b">ตรวจสอบเอกสารการเบิกเงิน</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div></div><div class="node" style="max-width: 280px;">
+    <button class="node-del" onclick="deleteSplitNode(0,0,'R',1,event)" title="ลบ">✕</button>
+    <div class="node-actor" style="color:#ffd43b">แผนกบัญชี</div>
+    <div class="node-text">ต้องส่งเอกสารการเบิกเงินภายในวันที่ 10 ของทุกเดือน ก่อนเวลา 12.00 น.</div>
+    <div class="node-note">📌 หากเลยเวลาที่กำหนด จะถูกปัดไปได้เงินในรอบเดือนถัดไปทันที</div>
+    <div class="edit-controls">
+      <button class="btn btn-outline btn-sm" onclick="cancelSplitEdit(0,0)">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveSplitNode(0,0,'R',1)">บันทึก</button>
+    </div>
+  </div><button class="add-node-btn" style="font-size: 11.5px; padding: 6px 10px; margin-top: 5px; border-color: rgba(255, 212, 59, 0.4); color: rgb(255, 212, 59);">+ เพิ่มขั้นตอน (ขวา)</button></div></div><div style="display: flex; justify-content: center; margin-top: 4px;"><div class="arrow" style="opacity:0.5">
+    <div class="arrow-line" style="background:#4f8ef7"></div>
+    <div class="arrow-head" style="color:#4f8ef7">▼</div>
+  </div></div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#4f8ef7)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-0-1">
+          <div class="arrow-label arrow-label-set" style="border-color:#4f8ef7;color:#4f8ef7">การเบิกและเคลียร์เงินทดรองจ่าย</div>
+        </div>
+        <div class="arrow-head" style="color:#4f8ef7">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="1">
+      <button class="node-del" onclick="deleteNode(0,1,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-0-1">
+        <button class="node-move-btn" onclick="openMoveNode(0,1,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">2/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(0,1,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#4f8ef7">ผู้ทำเบิก</div>
+      <div class="node-text" id="ntext-0-1">จัดเตรียมเอกสารสำหรับการเบิกเงิน</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(0,1)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(0,1)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#4f8ef7)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-0-2">
+          <div class="arrow-label arrow-label-set" style="border-color:#4f8ef7;color:#4f8ef7">การเบิกเงินทดรองจ่าย</div>
+        </div>
+        <div class="arrow-head" style="color:#4f8ef7">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="2">
+      <button class="node-del" onclick="deleteNode(0,2,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-0-2">
+        <button class="node-move-btn" onclick="openMoveNode(0,2,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">3/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(0,2,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#4f8ef7">ผู้เบิกเงิน</div>
+      <div class="node-text" id="ntext-0-2">เอกสารประกอบการเบิกเงิน<br>-ใบเบิกค่าใช้จ่ายในการเดินทางปฎิบัติงาน<br>-เอกสารแนบ (ถ้ามี)<br>-บันทึกข้อความ (ถ้ามี)<br>-ใบสรุปค่าใช้จ่ายในการเดินทาง (ถ้ามี)</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(0,2)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(0,2)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#4f8ef7)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-0-3">
+          <div class="arrow-label arrow-label-set" style="border-color:#4f8ef7;color:#4f8ef7">เคลียร์เงินทดรองจ่าย ภายใน 7วัน</div>
+        </div>
+        <div class="arrow-head" style="color:#4f8ef7">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="3">
+      <button class="node-del" onclick="deleteNode(0,3,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-0-3">
+        <button class="node-move-btn" onclick="openMoveNode(0,3,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">4/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(0,3,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#4f8ef7">ผู้เบิกเงิน</div>
+      <div class="node-text" id="ntext-0-3">หลังจากดำเนินการเสร็จ จะต้องเอาเอกสาร<br>เอกสารประกอบการเคลียร์เงินทดรองจ่าย<br>-ใบสรุปค่าใช้จ่ายในการเดินทาง (ถ้ามี)<br>-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)<br>*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง<br>-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)<br>-รูปถ่ายสินค้า(ถ้ามี)<br>-สลิปการโอนเงินคืน (กรณีมีเงินเหลือ) *ต้องมาพร้อมเอกสารใบเคลียร์เงินทดรองจ่าย</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(0,3)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(0,3)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#4f8ef7)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-0-4">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#4f8ef7">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="4">
+      <button class="node-del" onclick="deleteNode(0,4,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-0-4">
+        <button class="node-move-btn" onclick="openMoveNode(0,4,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">5/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(0,4,event,'down')" title="เลื่อนลง" disabled="">▼</button>
+      </div>
+      <div class="node-actor" style="color:#4f8ef7">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-0-4">ทำหน้าที่รับเอกสารและตรวจสอบจำนวนเงินที่โอนคืน</div>
+      <div class="node-note">📌 หากเอกสารไม่ครบและมีการโอนเงินที่ขาดมา จะถือว่าไม่มีเอกสารการเคลียร์</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(0,4)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(0,4)">บันทึก</button>
+      </div>
+    </div></div><div style="display: flex; flex-direction: column; align-items: center; width: 100%;"><div class="arrow"><div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#4f8ef7);opacity:0.25"></div></div><button class="add-node-btn"><span style="font-size:17px">+</span> เพิ่มขั้นตอน</button></div></div></div>
+    <div class="rec-section " id="rec-0">
+    <div class="rec-toggle-bar" onclick="toggleRec(0)">
+      <span>📋</span>
+      <span>การรับรู้รายการ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <table class="rec-table">
+        <tbody><tr>
+          <th style="width:35%">
+            <span class="rec-th-text" ondblclick="editRecHeader(0,1,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">รายการ</span>
+          </th>
+          <th>
+            <span class="rec-th-text" ondblclick="editRecHeader(0,2,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">เกณฑ์</span>
+          </th>
+        </tr>
+        <tr><td colspan="2" class="rec-empty">ยังไม่มีรายการ — กด + เพิ่มรายการ</td></tr>
+      </tbody></table>
+      <div class="rec-add-row">
+        <select id="recsel-0" onchange="toggleCustomInput(0)">
+          <option value="">-- เลือกหัวรายการ --</option>
+          <option>PIM</option><option>RN</option><option>Cogs</option><option>จัดสรรต้นทุน</option><option>GL, TB</option><option>Payment</option><option>PIV</option><option>PO</option><option value="__custom__">Custom…</option>
+        </select>
+        <input id="reccustom-0" placeholder="พิมพ์หัวรายการเอง" style="display:none;max-width:150px">
+        <input id="recdetail-0" placeholder="เกณฑ์ / รายละเอียด">
+        <button class="rec-add-confirm" onclick="addRecRow(0)">+ เพิ่มรายการ</button>
+      </div>
+    </div>
+  </div>
+  <div class="notes-section " id="notes-0">
+    <div class="rec-toggle-bar" onclick="toggleNotes(0)">
+      <span>📝</span>
+      <span>โน้ต / หมายเหตุ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <div class="notes-list" id="noteslist-0"><div class="rec-empty">ยังไม่มีโน้ต</div></div>
+      <div class="rec-add-row">
+        <input id="noteinput-0" placeholder="พิมพ์โน้ต / หมายเหตุ..." style="flex:1">
+        <button class="rec-add-confirm" onclick="addNote(0)">+ เพิ่มโน้ต</button>
+      </div>
+    </div>
+  </div>
+  </div><div class="sheet" id="sheet-1">
+    <div class="flow-header">
+      <div class="flow-title-area">
+        <span style="font-size:22px">🛍️</span>
+        <span class="sheet-title-display" id="stitle-1" ondblclick="startRenameSheet(1)" title="ดับเบิ้ลคลิกเพื่อแก้ไขชื่อ">Flow 2: สินค้าในประเทศ</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline btn-sm" onclick="openAddNode(1)">+ เพิ่มขั้นตอน</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSheet(1,event)">🗑 ลบชีทนี้</button>
+      </div>
+    </div>
+    <div class="actors-bar" id="actors-1"><span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span><span class="actor-chip" style="background:rgba(79,142,247,0.13);border-color:rgba(79,142,247,0.35);color:#7eb3ff">
+      <span class="actor-chip-dot" style="background:#4f8ef7"></span>แผนกจัดซื้อ
+    </span><span class="actor-chip" style="background:rgba(255,212,59,0.11);border-color:rgba(255,212,59,0.3);color:#ffd43b">
+      <span class="actor-chip-dot" style="background:#ffd43b"></span>แผนกคลัง
+    </span><span class="actor-chip" style="background:rgba(251,146,60,0.11);border-color:rgba(251,146,60,0.3);color:#fb923c">
+      <span class="actor-chip-dot" style="background:#fb923c"></span>คลัง Wice
+    </span><span class="actor-chip" style="background:rgba(52,211,153,0.11);border-color:rgba(52,211,153,0.3);color:#34d399">
+      <span class="actor-chip-dot" style="background:#34d399"></span>แผนกบัญชี
+    </span></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#38d9a9"></div>คลิก = แก้ไข</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>+ เพิ่มขั้นตอน</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Hover → ✕ = ลบ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>ดับเบิ้ลคลิกชื่อ = เปลี่ยนชื่อ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>คลิก node → ⑂ เพิ่มสาขาซ้าย-ขวา</div>
+    </div>
+    <div class="flow-canvas"><div class="flow-lane" id="lane-1"><div class="node-wrapper"><div class="node" data-idx="0">
+      <button class="node-del" onclick="deleteNode(1,0,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-0">
+        <button class="node-move-btn" onclick="openMoveNode(1,0,event,'up')" title="เลื่อนขึ้น" disabled="">▲</button>
+        <span class="node-move-pos">1/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,0,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกจัดซื้อ</div>
+      <div class="node-text" id="ntext-1-0">เปิดใบสั่งซื้อ (PO)</div>
+      <div class="node-note">📌 รับจากใบสั่งซื้อ</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,0)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,0)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-1">
+          <div class="arrow-label arrow-label-set" style="border-color:#38d9a9;color:#38d9a9">ส่ง PO 2 ฉบับ 1) แผนกบัญชี 2) แผนกคลัง</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="1">
+      <button class="node-del" onclick="deleteNode(1,1,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-1">
+        <button class="node-move-btn" onclick="openMoveNode(1,1,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">2/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,1,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกคลัง</div>
+      <div class="node-text" id="ntext-1-1">จัดทำ Template ส่งให้ Wice</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,1)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,1)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-2">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="2">
+      <button class="node-del" onclick="deleteNode(1,2,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-2">
+        <button class="node-move-btn" onclick="openMoveNode(1,2,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">3/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,2,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">คลัง Wice</div>
+      <div class="node-text" id="ntext-1-2">รับของพร้อมส่ง Template ให้ Grev</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,2)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,2)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-3">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="3">
+      <button class="node-del" onclick="deleteNode(1,3,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-3">
+        <button class="node-move-btn" onclick="openMoveNode(1,3,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">4/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,3,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกคลัง</div>
+      <div class="node-text" id="ntext-1-3">ตรวจนับสินค้า → กดรับสินค้า (RN)<br></div>
+      <div class="node-note">📌 รับจากใบสั่งซื้อ(PO)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,3)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,3)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-4">
+          <div class="arrow-label arrow-label-set" style="border-color:#38d9a9;color:#38d9a9">แผนกคลังประสานติดต่อรับเอกสารจากคลังWice</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="4">
+      <button class="node-del" onclick="deleteNode(1,4,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-4">
+        <button class="node-move-btn" onclick="openMoveNode(1,4,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">5/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,4,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกคลัง</div>
+      <div class="node-text" id="ntext-1-4">นำเอกสารส่งแผนกบัญชี<br></div>
+      <div class="node-note">📌 (ใบแจ้งหนี้, ใบกำกับภาษี/ใบเสร็จ, ใบส่งของ, ใบรับสินค้า)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,4)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,4)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-5">
+          <div class="arrow-label arrow-label-set" style="border-color:#38d9a9;color:#38d9a9">แผนกบัญชีตรวจสอบเอกสารพร้อมเซ็นรับเอกสาร</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="5">
+      <button class="node-del" onclick="deleteNode(1,5,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-5">
+        <button class="node-move-btn" onclick="openMoveNode(1,5,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">6/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,5,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-1-5">ตั้งแจ้งหนี้ซื้อ (PIV)</div>
+      <div class="node-note">📌 ต้องมีเอกสารครบถ้วน</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,5)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,5)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-6">
+          <div class="arrow-label arrow-label-set" style="border-color:#38d9a9;color:#38d9a9">ตรวจสอบเอกสาร 1)PIV 2)RN</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="6">
+      <button class="node-del" onclick="deleteNode(1,6,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-6">
+        <button class="node-move-btn" onclick="openMoveNode(1,6,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">7/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,6,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-1-6">จัดทำสรุปใบแจ้งหนี้<br>(ข้อมูล PIV + ใบรับ RN)</div>
+      <div class="node-note">📌 วันที่เอกสาร(ตรงกับวันที่แจ้งหนี้)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,6)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,6)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-1-7">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#38d9a9">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="7">
+      <button class="node-del" onclick="deleteNode(1,7,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-1-7">
+        <button class="node-move-btn" onclick="openMoveNode(1,7,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">8/8</span>
+        <button class="node-move-btn" onclick="openMoveNode(1,7,event,'down')" title="เลื่อนลง" disabled="">▼</button>
+      </div>
+      <div class="node-actor" style="color:#38d9a9">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-1-7">จ่ายเงินตาม Due Date</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(1,7)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(1,7)">บันทึก</button>
+      </div>
+    </div></div><div style="display: flex; flex-direction: column; align-items: center; width: 100%;"><div class="arrow"><div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#38d9a9);opacity:0.25"></div></div><button class="add-node-btn"><span style="font-size:17px">+</span> เพิ่มขั้นตอน</button></div></div></div>
+    <div class="rec-section " id="rec-1">
+    <div class="rec-toggle-bar" onclick="toggleRec(1)">
+      <span>📋</span>
+      <span>การรับรู้รายการ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(5 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <table class="rec-table">
+        <tbody><tr>
+          <th style="width:35%">
+            <span class="rec-th-text" ondblclick="editRecHeader(1,1,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">รายการ</span>
+          </th>
+          <th>
+            <span class="rec-th-text" ondblclick="editRecHeader(1,2,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">เกณฑ์</span>
+          </th>
+        </tr>
+        
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(1,0,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(1,0,0,this)">PIV</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(1,0,1,this)">ยึดตามวันที่ Invoice</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(1,1,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(1,1,0,this)">RN</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(1,1,1,this)">ยึดตามวันที่ใบรับ = ตรงกับวันที่ Wice รับของ</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(1,2,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(1,2,0,this)">Cogs</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(1,2,1,this)">ยึดตามวันที่ RN</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(1,3,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(1,3,0,this)">สรุปแจ้งหนี้ซื้อ</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(1,3,1,this)">ใช้ข้อมูล PIV + RN (วันที่ Invoice)</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(1,4,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(1,4,0,this)">GL, TB</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(1,4,1,this)">ยึดตามวันที่สรุปใบแจ้งหนี้ซื้อ</td>
+    </tr>
+      </tbody></table>
+      <div class="rec-add-row">
+        <select id="recsel-1" onchange="toggleCustomInput(1)">
+          <option value="">-- เลือกหัวรายการ --</option>
+          <option>PIM</option><option>RN</option><option>Cogs</option><option>จัดสรรต้นทุน</option><option>GL, TB</option><option>Payment</option><option>PIV</option><option>PO</option><option value="__custom__">Custom…</option>
+        </select>
+        <input id="reccustom-1" placeholder="พิมพ์หัวรายการเอง" style="display:none;max-width:150px">
+        <input id="recdetail-1" placeholder="เกณฑ์ / รายละเอียด">
+        <button class="rec-add-confirm" onclick="addRecRow(1)">+ เพิ่มรายการ</button>
+      </div>
+    </div>
+  </div>
+  <div class="notes-section " id="notes-1">
+    <div class="rec-toggle-bar" onclick="toggleNotes(1)">
+      <span>📝</span>
+      <span>โน้ต / หมายเหตุ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <div class="notes-list" id="noteslist-1"><div class="rec-empty">ยังไม่มีโน้ต</div></div>
+      <div class="rec-add-row">
+        <input id="noteinput-1" placeholder="พิมพ์โน้ต / หมายเหตุ..." style="flex:1">
+        <button class="rec-add-confirm" onclick="addNote(1)">+ เพิ่มโน้ต</button>
+      </div>
+    </div>
+  </div>
+  </div><div class="sheet" id="sheet-2">
+    <div class="flow-header">
+      <div class="flow-title-area">
+        <span style="font-size:22px">🌏</span>
+        <span class="sheet-title-display" id="stitle-2" ondblclick="startRenameSheet(2)" title="ดับเบิ้ลคลิกเพื่อแก้ไขชื่อ">Flow 3: สินค้าต่างประเทศ</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline btn-sm" onclick="openAddNode(2)">+ เพิ่มขั้นตอน</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSheet(2,event)">🗑 ลบชีทนี้</button>
+      </div>
+    </div>
+    <div class="actors-bar" id="actors-2"><span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span><span class="actor-chip" style="background:rgba(79,142,247,0.13);border-color:rgba(79,142,247,0.35);color:#7eb3ff">
+      <span class="actor-chip-dot" style="background:#4f8ef7"></span>แผนกจัดซื้อ
+    </span><span class="actor-chip" style="background:rgba(255,212,59,0.11);border-color:rgba(255,212,59,0.3);color:#ffd43b">
+      <span class="actor-chip-dot" style="background:#ffd43b"></span>แผนกคลัง
+    </span><span class="actor-chip" style="background:rgba(52,211,153,0.11);border-color:rgba(52,211,153,0.3);color:#34d399">
+      <span class="actor-chip-dot" style="background:#34d399"></span>แผนกบัญชี
+    </span><span class="actor-chip" style="background:rgba(251,146,60,0.11);border-color:rgba(251,146,60,0.3);color:#fb923c">
+      <span class="actor-chip-dot" style="background:#fb923c"></span>คลัง Wice
+    </span></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ffd43b"></div>คลิก = แก้ไข</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>+ เพิ่มขั้นตอน</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Hover → ✕ = ลบ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>ดับเบิ้ลคลิกชื่อ = เปลี่ยนชื่อ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>คลิก node → ⑂ เพิ่มสาขาซ้าย-ขวา</div>
+    </div>
+    <div class="flow-canvas"><div class="flow-lane" id="lane-2"><div class="node-wrapper"><div class="node" data-idx="0">
+      <button class="node-del" onclick="deleteNode(2,0,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-0">
+        <button class="node-move-btn" onclick="openMoveNode(2,0,event,'up')" title="เลื่อนขึ้น" disabled="">▲</button>
+        <span class="node-move-pos">1/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,0,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกจัดซื้อ</div>
+      <div class="node-text" id="ntext-2-0">เปิดใบสั่งซื้อ (PO)</div>
+      <div class="node-note">📌 รับจากใบขอซื้อ</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,0)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,0)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-1">
+          <div class="arrow-label arrow-label-set" style="border-color:#ffd43b;color:#ffd43b">ส่ง PO 2 ฉบับ 1) แผนกบัญชี 2) แผนกคลัง</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="1">
+      <button class="node-del" onclick="deleteNode(2,1,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-1">
+        <button class="node-move-btn" onclick="openMoveNode(2,1,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">2/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,1,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกคลัง</div>
+      <div class="node-text" id="ntext-2-1">จัดทำ Template ส่งให้ Wice</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,1)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,1)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-2">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="2">
+      <button class="node-del" onclick="deleteNode(2,2,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-2">
+        <button class="node-move-btn" onclick="openMoveNode(2,2,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">3/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,2,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-2-2">ตั้งแจ้งหนี้ซื้อ (PIM)<br></div>
+      <div class="node-note">📌 หลังจากได้รับเอกสาร(ใบแจ้งหนี้, ใบขนสินค้า, ใบรับสินค้า)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,2)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,2)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-3">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="3">
+      <button class="node-del" onclick="deleteNode(2,3,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-3">
+        <button class="node-move-btn" onclick="openMoveNode(2,3,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">4/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,3,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกคลัง</div>
+      <div class="node-text" id="ntext-2-3">กดใบรับสินค้า(RN)<br></div>
+      <div class="node-note">📌 รับจาก PIM</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,3)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,3)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-4">
+          <div class="arrow-label arrow-label-set" style="border-color:#ffd43b;color:#ffd43b">กดใบรับสินค้า(RN) → คลังระหว่างทาง</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="4">
+      <button class="node-del" onclick="deleteNode(2,4,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-4">
+        <button class="node-move-btn" onclick="openMoveNode(2,4,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">5/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,4,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-2-4">ปรับปรุงสินค้า<br>Dr.สินค้าระหว่างทาง<br>Cr.ซื้อสินค้า</div>
+      <div class="node-note">📌 พร้อมรับเอกสารใบรับสินค้า(RN)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,4)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,4)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-5">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="5">
+      <button class="node-del" onclick="deleteNode(2,5,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-5">
+        <button class="node-move-btn" onclick="openMoveNode(2,5,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">6/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,5,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">คลัง Wice</div>
+      <div class="node-text" id="ntext-2-5">รับของพร้อมส่ง Template ให้ Grev</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,5)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,5)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-6">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="6">
+      <button class="node-del" onclick="deleteNode(2,6,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-6">
+        <button class="node-move-btn" onclick="openMoveNode(2,6,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">7/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,6,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกคลัง</div>
+      <div class="node-text" id="ntext-2-6">กดใบสั่งย้าย</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,6)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,6)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-7">
+          <div class="arrow-label arrow-label-set" style="border-color:#ffd43b;color:#ffd43b">จากคลังระหว่างทาง → คลัง Wice</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="7">
+      <button class="node-del" onclick="deleteNode(2,7,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-7">
+        <button class="node-move-btn" onclick="openMoveNode(2,7,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">8/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,7,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-2-7">ปรับปรุงสินค้า<br>Dr.ซื้อสินค้า<br>Cr.สินค้าระหว่างทาง</div>
+      <div class="node-note">📌 พร้อมรับเอกสารใบสั่งย้าย</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,7)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,7)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-8">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="8">
+      <button class="node-del" onclick="deleteNode(2,8,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-8">
+        <button class="node-move-btn" onclick="openMoveNode(2,8,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">9/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,8,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-2-8">จัดสรรต้นทุน</div>
+      <div class="node-note">📌 PIM+คชจ.Shipping+ภาษีอากร)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,8)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,8)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-2-9">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ffd43b">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="9">
+      <button class="node-del" onclick="deleteNode(2,9,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-2-9">
+        <button class="node-move-btn" onclick="openMoveNode(2,9,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">10/10</span>
+        <button class="node-move-btn" onclick="openMoveNode(2,9,event,'down')" title="เลื่อนลง" disabled="">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ffd43b">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-2-9">จ่ายเงินตาม Due Date</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(2,9)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(2,9)">บันทึก</button>
+      </div>
+    </div></div><div style="display: flex; flex-direction: column; align-items: center; width: 100%;"><div class="arrow"><div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ffd43b);opacity:0.25"></div></div><button class="add-node-btn"><span style="font-size:17px">+</span> เพิ่มขั้นตอน</button></div></div></div>
+    <div class="rec-section " id="rec-2">
+    <div class="rec-toggle-bar" onclick="toggleRec(2)">
+      <span>📋</span>
+      <span>การรับรู้รายการ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(5 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <table class="rec-table">
+        <tbody><tr>
+          <th style="width:35%">
+            <span class="rec-th-text" ondblclick="editRecHeader(2,1,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">รายการ</span>
+          </th>
+          <th>
+            <span class="rec-th-text" ondblclick="editRecHeader(2,2,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">เกณฑ์</span>
+          </th>
+        </tr>
+        
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(2,0,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(2,0,0,this)">PIM</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(2,0,1,this)">ยึดตามวันที่ Invoice</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(2,1,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(2,1,0,this)">RN</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(2,1,1,this)">ยึดตามวันที่ใบรับ = ตรงกับวันที่ Wice รับของ</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(2,2,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(2,2,0,this)">Cogs</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(2,2,1,this)">ยึดตามวันที่ RN</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(2,3,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(2,3,0,this)">จัดสรรต้นทุน</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(2,3,1,this)">ยึดตามวันที่ Invoice</td>
+    </tr>
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(2,4,event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(2,4,0,this)">GL, TB</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(2,4,1,this)">ยึดตามวันที่ Invoice</td>
+    </tr>
+      </tbody></table>
+      <div class="rec-add-row">
+        <select id="recsel-2" onchange="toggleCustomInput(2)">
+          <option value="">-- เลือกหัวรายการ --</option>
+          <option>PIM</option><option>RN</option><option>Cogs</option><option>จัดสรรต้นทุน</option><option>GL, TB</option><option>Payment</option><option>PIV</option><option>PO</option><option value="__custom__">Custom…</option>
+        </select>
+        <input id="reccustom-2" placeholder="พิมพ์หัวรายการเอง" style="display:none;max-width:150px">
+        <input id="recdetail-2" placeholder="เกณฑ์ / รายละเอียด">
+        <button class="rec-add-confirm" onclick="addRecRow(2)">+ เพิ่มรายการ</button>
+      </div>
+    </div>
+  </div>
+  <div class="notes-section " id="notes-2">
+    <div class="rec-toggle-bar" onclick="toggleNotes(2)">
+      <span>📝</span>
+      <span>โน้ต / หมายเหตุ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <div class="notes-list" id="noteslist-2"><div class="rec-empty">ยังไม่มีโน้ต</div></div>
+      <div class="rec-add-row">
+        <input id="noteinput-2" placeholder="พิมพ์โน้ต / หมายเหตุ..." style="flex:1">
+        <button class="rec-add-confirm" onclick="addNote(2)">+ เพิ่มโน้ต</button>
+      </div>
+    </div>
+  </div>
+  </div><div class="sheet" id="sheet-3">
+    <div class="flow-header">
+      <div class="flow-title-area">
+        <span style="font-size:22px">📄</span>
+        <span class="sheet-title-display" id="stitle-3" ondblclick="startRenameSheet(3)" title="ดับเบิ้ลคลิกเพื่อแก้ไขชื่อ">Flow 4: ค่าใช้จ่ายทั่วไป</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline btn-sm" onclick="openAddNode(3)">+ เพิ่มขั้นตอน</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSheet(3,event)">🗑 ลบชีทนี้</button>
+      </div>
+    </div>
+    <div class="actors-bar" id="actors-3"><span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span><span class="actor-chip" style="background:rgba(52,211,153,0.11);border-color:rgba(52,211,153,0.3);color:#34d399">
+      <span class="actor-chip-dot" style="background:#34d399"></span>ผู้สั่งทำ
+    </span><span class="actor-chip" style="background:rgba(192,132,252,0.11);border-color:rgba(192,132,252,0.3);color:#c084fc">
+      <span class="actor-chip-dot" style="background:#c084fc"></span>ผู้สั่งทำ / ผู้มีอำนาจ
+    </span><span class="actor-chip" style="background:rgba(52,211,153,0.11);border-color:rgba(52,211,153,0.3);color:#34d399">
+      <span class="actor-chip-dot" style="background:#34d399"></span>แผนกบัญชี
+    </span></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ff7c5c"></div>คลิก = แก้ไข</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>+ เพิ่มขั้นตอน</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Hover → ✕ = ลบ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>ดับเบิ้ลคลิกชื่อ = เปลี่ยนชื่อ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>คลิก node → ⑂ เพิ่มสาขาซ้าย-ขวา</div>
+    </div>
+    <div class="flow-canvas"><div class="flow-lane" id="lane-3"><div class="node-wrapper"><div class="node" data-idx="0">
+      <button class="node-del" onclick="deleteNode(3,0,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-3-0">
+        <button class="node-move-btn" onclick="openMoveNode(3,0,event,'up')" title="เลื่อนขึ้น" disabled="">▲</button>
+        <span class="node-move-pos">1/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(3,0,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ff7c5c">ผู้สั่งทำ</div>
+      <div class="node-text" id="ntext-3-0">จัดทำ PR / PO</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(3,0)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(3,0)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ff7c5c)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-3-1">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ff7c5c">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="1">
+      <button class="node-del" onclick="deleteNode(3,1,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-3-1">
+        <button class="node-move-btn" onclick="openMoveNode(3,1,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">2/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(3,1,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ff7c5c">ผู้สั่งทำ / ผู้มีอำนาจ</div>
+      <div class="node-text" id="ntext-3-1">PR / PO ได้รับการอนุมัติ</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(3,1)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(3,1)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ff7c5c)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-3-2">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ff7c5c">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="2">
+      <button class="node-del" onclick="deleteNode(3,2,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-3-2">
+        <button class="node-move-btn" onclick="openMoveNode(3,2,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">3/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(3,2,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ff7c5c">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-3-2">รับเอกสาร</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(3,2)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(3,2)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ff7c5c)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-3-3">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ff7c5c">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="3">
+      <button class="node-del" onclick="deleteNode(3,3,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-3-3">
+        <button class="node-move-btn" onclick="openMoveNode(3,3,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">4/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(3,3,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ff7c5c">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-3-3">ดึง PO เพื่อตั้งเจ้าหนี้ (PIV)</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(3,3)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(3,3)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ff7c5c)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-3-4">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#ff7c5c">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="4">
+      <button class="node-del" onclick="deleteNode(3,4,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-3-4">
+        <button class="node-move-btn" onclick="openMoveNode(3,4,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">5/5</span>
+        <button class="node-move-btn" onclick="openMoveNode(3,4,event,'down')" title="เลื่อนลง" disabled="">▼</button>
+      </div>
+      <div class="node-actor" style="color:#ff7c5c">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-3-4">ดำเนินการจ่ายเงิน<br>(PV / Payment)</div>
+      
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(3,4)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(3,4)">บันทึก</button>
+      </div>
+    </div></div><div style="display: flex; flex-direction: column; align-items: center; width: 100%;"><div class="arrow"><div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#ff7c5c);opacity:0.25"></div></div><button class="add-node-btn"><span style="font-size:17px">+</span> เพิ่มขั้นตอน</button></div></div></div>
+    <div class="rec-section " id="rec-3">
+    <div class="rec-toggle-bar" onclick="toggleRec(3)">
+      <span>📋</span>
+      <span>การรับรู้รายการ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <table class="rec-table">
+        <tbody><tr>
+          <th style="width:35%">
+            <span class="rec-th-text" ondblclick="editRecHeader(3,1,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">รายการ</span>
+          </th>
+          <th>
+            <span class="rec-th-text" ondblclick="editRecHeader(3,2,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">เกณฑ์</span>
+          </th>
+        </tr>
+        <tr><td colspan="2" class="rec-empty">ยังไม่มีรายการ — กด + เพิ่มรายการ</td></tr>
+      </tbody></table>
+      <div class="rec-add-row">
+        <select id="recsel-3" onchange="toggleCustomInput(3)">
+          <option value="">-- เลือกหัวรายการ --</option>
+          <option>PIM</option><option>RN</option><option>Cogs</option><option>จัดสรรต้นทุน</option><option>GL, TB</option><option>Payment</option><option>PIV</option><option>PO</option><option value="__custom__">Custom…</option>
+        </select>
+        <input id="reccustom-3" placeholder="พิมพ์หัวรายการเอง" style="display:none;max-width:150px">
+        <input id="recdetail-3" placeholder="เกณฑ์ / รายละเอียด">
+        <button class="rec-add-confirm" onclick="addRecRow(3)">+ เพิ่มรายการ</button>
+      </div>
+    </div>
+  </div>
+  <div class="notes-section " id="notes-3">
+    <div class="rec-toggle-bar" onclick="toggleNotes(3)">
+      <span>📝</span>
+      <span>โน้ต / หมายเหตุ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <div class="notes-list" id="noteslist-3"><div class="rec-empty">ยังไม่มีโน้ต</div></div>
+      <div class="rec-add-row">
+        <input id="noteinput-3" placeholder="พิมพ์โน้ต / หมายเหตุ..." style="flex:1">
+        <button class="rec-add-confirm" onclick="addNote(3)">+ เพิ่มโน้ต</button>
+      </div>
+    </div>
+  </div>
+  </div><div class="sheet" id="sheet-4">
+    <div class="flow-header">
+      <div class="flow-title-area">
+        <span style="font-size:22px">📋</span>
+        <span class="sheet-title-display" id="stitle-4" ondblclick="startRenameSheet(4)" title="ดับเบิ้ลคลิกเพื่อแก้ไขชื่อ">Flow 5 : การเปิด PO พลัสกอล์ฟ</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline btn-sm" onclick="openAddNode(4)">+ เพิ่มขั้นตอน</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSheet(4,event)">🗑 ลบชีทนี้</button>
+      </div>
+    </div>
+    <div class="actors-bar" id="actors-4"><span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span><span class="actor-chip" style="background:rgba(192,132,252,0.11);border-color:rgba(192,132,252,0.3);color:#c084fc">
+      <span class="actor-chip-dot" style="background:#c084fc"></span>แผนก SALE
+    </span><span class="actor-chip" style="background:rgba(255,212,59,0.11);border-color:rgba(255,212,59,0.3);color:#ffd43b">
+      <span class="actor-chip-dot" style="background:#ffd43b"></span>ซัพพลายเออร์
+    </span><span class="actor-chip" style="background:rgba(255,212,59,0.11);border-color:rgba(255,212,59,0.3);color:#ffd43b">
+      <span class="actor-chip-dot" style="background:#ffd43b"></span>แผนกคลัง
+    </span><span class="actor-chip" style="background:rgba(52,211,153,0.11);border-color:rgba(52,211,153,0.3);color:#34d399">
+      <span class="actor-chip-dot" style="background:#34d399"></span>แผนกบัญชี
+    </span></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#c084fc"></div>คลิก = แก้ไข</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>+ เพิ่มขั้นตอน</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Hover → ✕ = ลบ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>ดับเบิ้ลคลิกชื่อ = เปลี่ยนชื่อ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>คลิก node → ⑂ เพิ่มสาขาซ้าย-ขวา</div>
+    </div>
+    <div class="flow-canvas"><div class="flow-lane" id="lane-4"><div class="node-wrapper"><div class="node" data-idx="0">
+      <button class="node-del" onclick="deleteNode(4,0,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-0">
+        <button class="node-move-btn" onclick="openMoveNode(4,0,event,'up')" title="เลื่อนขึ้น" disabled="">▲</button>
+        <span class="node-move-pos">1/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,0,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">แผนก SALE</div>
+      <div class="node-text" id="ntext-4-0">สรุปราคาและเงื่อนไขกับซัพพลายเออร์</div>
+      <div class="node-note">📌 -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,0)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,0)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-4-1">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#c084fc">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="1">
+      <button class="node-del" onclick="deleteNode(4,1,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-1">
+        <button class="node-move-btn" onclick="openMoveNode(4,1,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">2/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,1,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">ซัพพลายเออร์</div>
+      <div class="node-text" id="ntext-4-1">ซัพพลายเออร์ (คุณโอ๋) ยืนยันใบสั่งทำโลโก้</div>
+      <div class="node-note">📌 -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,1)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,1)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-4-2">
+          <div class="arrow-label arrow-label-set" style="border-color:#c084fc;color:#c084fc">รอบจัดส่งลูกกอล์ฟ (ทุกวันพุธ)</div>
+        </div>
+        <div class="arrow-head" style="color:#c084fc">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="2">
+      <button class="node-del" onclick="deleteNode(4,2,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-2">
+        <button class="node-move-btn" onclick="openMoveNode(4,2,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">3/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,2,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">แผนกคลัง</div>
+      <div class="node-text" id="ntext-4-2">จัดส่งลูกกอล์ฟและใบสั่งทำโลโก้ให้ซัพพลายเออร์</div>
+      <div class="node-note">📌 -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(ลายเซ็นต์ผู้รับทำโลโก้)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,2)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,2)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-4-3">
+          <div class="arrow-label arrow-label-set" style="border-color:#c084fc;color:#c084fc">ส่งคืนเอกสารให้แผนก SALE (ภายในวันพุธ)</div>
+        </div>
+        <div class="arrow-head" style="color:#c084fc">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="3">
+      <button class="node-del" onclick="deleteNode(4,3,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-3">
+        <button class="node-move-btn" onclick="openMoveNode(4,3,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">4/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,3,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">แผนก SALE</div>
+      <div class="node-text" id="ntext-4-3">รับเอกสารจากแผนกคลัง</div>
+      <div class="node-note">📌 -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(พร้อมลายเซ็นต์ผู้รับทำโลโก้)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,3)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,3)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-4-4">
+          <div class="arrow-label arrow-label-set" style="border-color:#c084fc;color:#c084fc">รอบส่งใบเสนอราคา(ทุกวันจันทร์)</div>
+        </div>
+        <div class="arrow-head" style="color:#c084fc">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="4">
+      <button class="node-del" onclick="deleteNode(4,4,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-4">
+        <button class="node-move-btn" onclick="openMoveNode(4,4,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">5/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,4,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">ซัพพลายเออร์</div>
+      <div class="node-text" id="ntext-4-4">ซัพพลายเออร์ (คุณโอ๋) จัดส่งใบเสนอราคา</div>
+      <div class="node-note">📌 -ใบเสนอราคา</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,4)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,4)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-4-5">
+          <div class="arrow-label arrow-label-empty">+ ป้าย</div>
+        </div>
+        <div class="arrow-head" style="color:#c084fc">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="5">
+      <button class="node-del" onclick="deleteNode(4,5,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-5">
+        <button class="node-move-btn" onclick="openMoveNode(4,5,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">6/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,5,event,'down')" title="เลื่อนลง">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">แผนก SALE</div>
+      <div class="node-text" id="ntext-4-5">ปริ้นท์ใบเสนอราคาพร้อมเซ็นต์+ใบสั่งทำโลโก้</div>
+      <div class="node-note">📌 -ใบเสนอราคา(ที่มีลายเซ็นต์) / -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(พร้อมลายเซ็นต์ผู้รับทำโลโก้)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,5)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,5)">บันทึก</button>
+      </div>
+    </div></div><div class="arrow" title="คลิกเพื่อแก้ไขป้ายลูกศร" style="cursor: pointer; position: relative;">
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc)"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-4-6">
+          <div class="arrow-label arrow-label-set" style="border-color:#c084fc;color:#c084fc">ส่งมอบเอกสารให้แผนกบัญชี (ภายในวันจันทร์)</div>
+        </div>
+        <div class="arrow-head" style="color:#c084fc">▼</div>
+      </div><div class="node-wrapper"><div class="node" data-idx="6">
+      <button class="node-del" onclick="deleteNode(4,6,event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-4-6">
+        <button class="node-move-btn" onclick="openMoveNode(4,6,event,'up')" title="เลื่อนขึ้น">▲</button>
+        <span class="node-move-pos">7/7</span>
+        <button class="node-move-btn" onclick="openMoveNode(4,6,event,'down')" title="เลื่อนลง" disabled="">▼</button>
+      </div>
+      <div class="node-actor" style="color:#c084fc">แผนกบัญชี</div>
+      <div class="node-text" id="ntext-4-6">รับเอกสารจากแผนก SALE เพื่อเปิด PO และส่งอนุมัติ</div>
+      <div class="node-note">📌 -ใบเสนอราคา(ที่มีลายเซ็นต์) / -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(พร้อมลายเซ็นต์ผู้รับทำโลโก้)</div>
+      
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(4,6)">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(4,6)">บันทึก</button>
+      </div>
+    </div></div><div style="display: flex; flex-direction: column; align-items: center; width: 100%;"><div class="arrow"><div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),#c084fc);opacity:0.25"></div></div><button class="add-node-btn"><span style="font-size:17px">+</span> เพิ่มขั้นตอน</button></div></div></div>
+    <div class="rec-section " id="rec-4">
+    <div class="rec-toggle-bar" onclick="toggleRec(4)">
+      <span>📋</span>
+      <span>การรับรู้รายการ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <table class="rec-table">
+        <tbody><tr>
+          <th style="width:35%">
+            <span class="rec-th-text" ondblclick="editRecHeader(4,1,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">รายการ</span>
+          </th>
+          <th>
+            <span class="rec-th-text" ondblclick="editRecHeader(4,2,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">เกณฑ์</span>
+          </th>
+        </tr>
+        <tr><td colspan="2" class="rec-empty">ยังไม่มีรายการ — กด + เพิ่มรายการ</td></tr>
+      </tbody></table>
+      <div class="rec-add-row">
+        <select id="recsel-4" onchange="toggleCustomInput(4)">
+          <option value="">-- เลือกหัวรายการ --</option>
+          <option>PIM</option><option>RN</option><option>Cogs</option><option>จัดสรรต้นทุน</option><option>GL, TB</option><option>Payment</option><option>PIV</option><option>PO</option><option value="__custom__">Custom…</option>
+        </select>
+        <input id="reccustom-4" placeholder="พิมพ์หัวรายการเอง" style="display:none;max-width:150px">
+        <input id="recdetail-4" placeholder="เกณฑ์ / รายละเอียด">
+        <button class="rec-add-confirm" onclick="addRecRow(4)">+ เพิ่มรายการ</button>
+      </div>
+    </div>
+  </div>
+  <div class="notes-section " id="notes-4">
+    <div class="rec-toggle-bar" onclick="toggleNotes(4)">
+      <span>📝</span>
+      <span>โน้ต / หมายเหตุ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(0 รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <div class="notes-list" id="noteslist-4"><div class="rec-empty">ยังไม่มีโน้ต</div></div>
+      <div class="rec-add-row">
+        <input id="noteinput-4" placeholder="พิมพ์โน้ต / หมายเหตุ..." style="flex:1">
+        <button class="rec-add-confirm" onclick="addNote(4)">+ เพิ่มโน้ต</button>
+      </div>
+    </div>
+  </div>
+  </div></main>
+
+<!-- ADD NODE MODAL -->
+<div class="modal-overlay" id="addNodeModal">
+  <div class="modal">
+    <h3>➕ เพิ่มขั้นตอนใหม่</h3>
+    <div class="form-group"><label>ผู้รับผิดชอบ / หน่วยงาน</label><input class="form-input" id="newActor" placeholder="เช่น แผนกบัญชี, Merchandiser"></div>
+    <div class="form-group"><label>รายละเอียดขั้นตอน</label><textarea class="form-textarea" id="newText" placeholder="อธิบายขั้นตอนการทำงาน..."></textarea></div>
+    <div class="form-group"><label>หมายเหตุ (ถ้ามี)</label><input class="form-input" id="newNote" placeholder="เอกสารที่ใช้, เงื่อนไข..."></div>
+    <div class="form-group"><label>ป้ายบนลูกศร (ถ้ามี)</label><input class="form-input" id="newArrow" placeholder="เช่น ส่ง Email, ตรวจสอบแล้ว"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addNodeModal')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="confirmAddNode()">เพิ่มขั้นตอน</button>
+    </div>
+  </div>
+</div>
+
+<!-- MOVE NODE MODAL -->
+<div class="modal-overlay" id="moveNodeModal">
+  <div class="modal move-modal">
+    <h3>↕️ ย้ายขั้นตอนไปตำแหน่งที่ต้องการ</h3>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:4px">ตำแหน่งปัจจุบัน: <span id="moveCurrent" style="color:var(--accent2);font-weight:600"></span></div>
+    <div style="font-size:12px;color:var(--text2)">เลือกตำแหน่งที่ต้องการย้ายไป:</div>
+    <div class="move-pos-grid" id="movePosGrid"></div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-outline" onclick="closeModal('moveNodeModal')">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SHEET MODAL -->
+<div class="modal-overlay" id="addSheetModal">
+  <div class="modal add-sheet-modal">
+    <h3>📋 เพิ่มชีทใหม่</h3>
+    <div class="form-group"><label>ชื่อชีท</label><input class="form-input" id="newSheetName" placeholder="เช่น Flow ค่าใช้จ่าย HR"></div>
+    <div class="form-group"><label>ไอคอน (emoji)</label><input class="form-input" id="newSheetIcon" placeholder="เช่น 📋 🏦 🚚" maxlength="4" style="font-size:20px;text-align:center"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addSheetModal')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="confirmAddSheet()">สร้างชีท</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT MODAL -->
+<div class="modal-overlay" id="printModal">
+  <div class="modal" style="width:460px;max-width:94vw">
+    <h3>🖨️ ตั้งค่าการปริ้นใบสรุป</h3>
+    <div class="form-group">
+      <label>เลือก Flow ที่ต้องการปริ้น</label>
+      <div id="printFlowChecks" style="display:flex;flex-direction:column;gap:7px;margin-top:4px">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" checked="" onchange="printFlowSelection[0]=this.checked" style="width:15px;height:15px;accent-color:var(--accent1)">
+      <span>🪙 Flow 1: เงินสดย่อย</span>
+    </label>
+  
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" checked="" onchange="printFlowSelection[1]=this.checked" style="width:15px;height:15px;accent-color:var(--accent1)">
+      <span>🛍️ Flow 2: สินค้าในประเทศ</span>
+    </label>
+  
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" checked="" onchange="printFlowSelection[2]=this.checked" style="width:15px;height:15px;accent-color:var(--accent1)">
+      <span>🌏 Flow 3: สินค้าต่างประเทศ</span>
+    </label>
+  
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" checked="" onchange="printFlowSelection[3]=this.checked" style="width:15px;height:15px;accent-color:var(--accent1)">
+      <span>📄 Flow 4: ค่าใช้จ่ายทั่วไป</span>
+    </label>
+  
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" checked="" onchange="printFlowSelection[4]=this.checked" style="width:15px;height:15px;accent-color:var(--accent1)">
+      <span>📋 Flow 5 : การเปิด PO พลัสกอล์ฟ</span>
+    </label>
+  </div>
+    </div>
+    <div class="form-group" style="margin-top:14px">
+      <label>จำนวนผู้ลงชื่อ (ช่องลายเซ็น)</label>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:6px">
+        <button class="btn btn-outline btn-sm" onclick="changeSigCount(-1)" style="width:30px;padding:4px;justify-content:center">−</button>
+        <span id="sigCountDisplay" style="font-size:20px;font-weight:700;min-width:28px;text-align:center">6</span>
+        <button class="btn btn-outline btn-sm" onclick="changeSigCount(1)" style="width:30px;padding:4px;justify-content:center">+</button>
+        <span style="font-size:12px;color:var(--text2)">คน</span>
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:10px">
+      <label>ชื่อผู้ลงชื่อ (ไม่บังคับ — เว้นว่างไว้สำหรับเขียนเอง)</label>
+      <div id="sigNamesArea" style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+    <input class="form-input" placeholder="ชื่อผู้ลงชื่อคนที่ 1 (ไม่บังคับ)" value="" oninput="sigNames[0]=this.value" style="font-size:12.5px;padding:5px 10px">
+  
+    <input class="form-input" placeholder="ชื่อผู้ลงชื่อคนที่ 2 (ไม่บังคับ)" value="" oninput="sigNames[1]=this.value" style="font-size:12.5px;padding:5px 10px">
+  
+    <input class="form-input" placeholder="ชื่อผู้ลงชื่อคนที่ 3 (ไม่บังคับ)" value="" oninput="sigNames[2]=this.value" style="font-size:12.5px;padding:5px 10px">
+  </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('printModal')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="doPrint()">🖨️ พิมพ์เลย</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- SPLIT BRANCH MODAL -->
+<div class="modal-overlay" id="splitModal">
+  <div class="modal" style="width:400px;max-width:94vw">
+    <h3>⑂ ตั้งค่าสาขาซ้าย-ขวา</h3>
+    <div class="form-group">
+      <label>เงื่อนไขที่ node นี้ (เช่น ตรวจสอบวงเงิน)</label>
+      <input class="form-input" id="splitCondition" placeholder="เช่น คชจ. ≤/&gt; 1,000 บาท">
+    </div>
+    <div style="display:flex;gap:10px;">
+      <div class="form-group" style="flex:1">
+        <label>ชื่อสาขาซ้าย 🟢</label>
+        <input class="form-input" id="splitLeftLabel" placeholder="เช่น ≤ 1,000 บาท">
+      </div>
+      <div class="form-group" style="flex:1">
+        <label>ชื่อสาขาขวา 🟡</label>
+        <input class="form-input" id="splitRightLabel" placeholder="เช่น &gt; 1,000 บาท">
+      </div>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between">
+      <button class="btn btn-danger" onclick="removeSplit()">🗑 ลบสาขา</button>
+      <div style="display:flex;gap:7px;">
+        <button class="btn btn-outline" onclick="closeModal('splitModal')">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="confirmSplit()">✓ บันทึก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SPLIT NODE MODAL -->
+<div class="modal-overlay" id="addSplitNodeModal">
+  <div class="modal">
+    <h3 id="addSplitModalTitle">+ เพิ่มขั้นตอนฝั่ง ตีเช็คตามรอบ (&gt; 1,000)</h3>
+    <div class="form-group"><label>ผู้รับผิดชอบ</label><input class="form-input" id="newSplitActor" placeholder="เช่น แผนกบัญชี"></div>
+    <div class="form-group"><label>รายละเอียดขั้นตอน *</label><textarea class="form-textarea" id="newSplitText" placeholder="อธิบายขั้นตอน…"></textarea></div>
+    <div class="form-group"><label>หมายเหตุ (ถ้ามี)</label><input class="form-input" id="newSplitNote" placeholder="เช่น 📌 ต้องแนบเอกสาร…"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addSplitNodeModal')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="confirmAddSplitNode()">+ เพิ่ม</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">กำลังเปิดหน้าต่างพิมพ์… ✓</div>
+<input type="file" id="fileImport" accept=".html" style="display:none" onchange="importFile(event)">
+
+<script>
+// ============================================================
+// PALETTE — color cycle for sheets
+// ============================================================
+const PALETTE = [
+  '#4f8ef7','#38d9a9','#ffd43b','#ff7c5c',
+  '#c084fc','#fb923c','#34d399','#f472b6',
+  '#60a5fa','#a78bfa','#4ade80','#facc15'
+];
+
+function pickColor(idx) { return PALETTE[idx % PALETTE.length]; }
+
+// ============================================================
+// STATE
+// ============================================================
+const DEFAULT_SHEETS = [
+  {
+    id: 's0', name: 'Flow 1: เงินสดย่อย', icon: '🪙',
+    nodes: [
+      { actor: 'ผู้เบิกเงิน', text: 'จัดทำใบเบิกเงินสดย่อย\n(ระบุ Account Code + Department Code)', note: '', arrow: '' },
+      { actor: 'ระบบตรวจสอบ', text: 'ตรวจสอบวงเงิน\n• ≤ 1,000 บาท → ดำเนินการตามปกติ\n• > 1,000 บาท → ต้องขออนุมัติหัวหน้างาน', note: '', arrow: '' },
+      { actor: 'ผู้เบิกเงิน', text: 'ส่งใบเบิกเงินสดย่อย', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'ตรวจสอบเอกสาร / งบประมาณ / Budget Account', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'จ่ายเงินสดย่อย', note: '', arrow: '' },
+      { actor: 'ผู้เบิกเงิน', text: 'รับเงินทดรองจ่าย\n(วงเงินสูง → ต้องเป็นระดับหัวหน้า)', note: '', arrow: '' },
+    ]
+  },
+  {
+    id: 's1', name: 'Flow 2: สินค้าในประเทศ', icon: '🛍️',
+    nodes: [
+      { actor: 'Merchandiser', text: 'เปิดใบสั่งซื้อ (PO)', note: 'รับจากใบสั่งซื้อ', arrow: '' },
+      { actor: 'Merchandiser', text: 'ส่ง PO 2 ฉบับ\n→ แผนกบัญชี\n→ แผนกคลัง', note: '', arrow: '' },
+      { actor: 'แผนกคลัง', text: 'จัดทำ Template ส่งให้ Wice', note: '', arrow: '' },
+      { actor: 'Wice', text: 'รับของพร้อมส่ง Template กลับทาง Email', note: '', arrow: 'ส่ง Email' },
+      { actor: 'แผนกคลัง', text: 'ตรวจนับสินค้า → กดรับสินค้า (RN)\nรับจาก PO', note: '', arrow: '' },
+      { actor: 'แผนกคลัง', text: 'นำเอกสารส่งแผนกบัญชี\n(ใบแจ้งหนี้, ใบกำกับภาษี/ใบเสร็จ, ใบส่งของ, ใบรับสินค้า)', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'ตั้งเจ้าหนี้ซื้อ (PIV)\n*ต้องมีเอกสารครบถ้วน', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'จัดทำสรุปใบแจ้งหนี้\n(ข้อมูล PIV + ใบรับ RN)', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'จ่ายเงินตาม Due Date', note: '', arrow: '' },
+    ],
+    recognition: [
+      { label: 'PIV', detail: 'ยึดตามวันที่ Invoice' },
+      { label: 'RN', detail: 'ยึดตามวันที่ใบรับ = ตรงกับวันที่ Wice รับของ' },
+      { label: 'Cogs', detail: 'ยึดตามวันที่ RN' },
+      { label: 'สรุปแจ้งหนี้ซื้อ', detail: 'ใช้ข้อมูล PIV + RN (วันที่ Invoice)' },
+      { label: 'GL, TB', detail: 'ยึดตามวันที่สรุปใบแจ้งหนี้ซื้อ' },
+    ]
+  },
+  {
+    id: 's2', name: 'Flow 3: สินค้าต่างประเทศ', icon: '🌏',
+    nodes: [
+      { actor: 'Merchandiser', text: 'เปิดใบสั่งซื้อ (PO)', note: 'รับจากใบขอซื้อ', arrow: '' },
+      { actor: 'Merchandiser', text: 'ส่ง PO 2 ฉบับ\n→ แผนกบัญชี\n→ แผนกคลัง', note: '', arrow: '' },
+      { actor: 'แผนกคลัง', text: 'จัดทำ Template ส่งให้ Wice', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'ตั้งเจ้าหนี้ซื้อ (PIM)\n*หลังจากได้รับเอกสาร\n(ใบแจ้งหนี้, ใบขนสินค้า, ใบสั่งซื้อ, Email ที่จัดทำให้ Wice)', note: '', arrow: '' },
+      { actor: 'แผนกคลัง', text: 'กดรับสินค้าย้ายไปคลังระหว่างทาง\nรับจาก PIM', note: '', arrow: '' },
+      { actor: 'Wice', text: 'รับของพร้อมส่ง Template กลับทาง Email', note: '', arrow: 'ส่ง Email' },
+      { actor: 'แผนกคลัง', text: 'กดใบสั่งย้ายสินค้าจากคลังระหว่างทาง → คลัง Wice\n(ตามวันที่รับของ) พร้อมส่งเอกสารให้แผนกบัญชี', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'จัดสรรต้นทุน\n(PIM + ค่าใช้จ่าย Shipping + ภาษีอากร)', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'จ่ายเงินตาม Due Date', note: '', arrow: '' },
+    ],
+    recognition: [
+      { label: 'PIM', detail: 'ยึดตามวันที่ Invoice' },
+      { label: 'RN', detail: 'ยึดตามวันที่ใบรับ = ตรงกับวันที่ Wice รับของ' },
+      { label: 'Cogs', detail: 'ยึดตามวันที่ RN' },
+      { label: 'จัดสรรต้นทุน', detail: 'ยึดตามวันที่ Invoice' },
+      { label: 'GL, TB', detail: 'ยึดตามวันที่ Invoice' },
+    ]
+  },
+  {
+    id: 's3', name: 'Flow 4: ค่าใช้จ่ายทั่วไป', icon: '📄',
+    nodes: [
+      { actor: 'ผู้สั่งทำ', text: 'จัดทำ PR / PO', note: '', arrow: '' },
+      { actor: 'ผู้สั่งทำ / ผู้มีอำนาจ', text: 'PR / PO ได้รับการอนุมัติ', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'รับเอกสาร', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'ดึง PO เพื่อตั้งเจ้าหนี้ (PIV)', note: '', arrow: '' },
+      { actor: 'แผนกบัญชี', text: 'ดำเนินการจ่ายเงิน\n(PV / Payment)', note: '', arrow: '' },
+    ]
+  },
+];
+
+let sheets = JSON.parse(JSON.stringify(DEFAULT_SHEETS));
+/*SHEETS_START*/sheets = [{"id":"s0","name":"Flow 1: การเบิกเงิน","icon":"🪙","nodes":[{"actor":"ผู้เบิกเงิน","text":"จัดเตรียมเอกสารสำหรับการเบิกเงิน","note":"","arrow":"","split":{"leftLabel":"เบิกเงินสดย่อย (≤ 1,000)","rightLabel":"ตีเช็คตามรอบ (> 1,000)","condition":"ค่าใช้จ่าย xxxx","leftNodes":[{"actor":"ผู้เบิกเงิน","text":"เอกสารประกอบการเบิกเงิน\n-ใบเบิกเงินสดย่อย (ต้องเขียนแผนกจัดสรรด้วย)\n-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)\n*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง\n-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)\n-รูปถ่ายสินค้า(ถ้ามี)","note":"","arrow":""},{"actor":"แผนกบัญชี","text":"ดำเนินการจ่ายเงินสดย่อย","note":"หากเอกสารไม่เรียบร้อย แผนกบัญชีจะตีกลับทันทีและต้องทำการเบิกใหม่","arrow":"ตรวจสอบเอกสารการเบิกเงิน"}],"rightNodes":[{"actor":"ผู้เบิกเงิน","text":"เอกสารประกอบการเบิกเงิน\n-ใบเบิกเงินสดย่อย\n-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)\n*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง\n-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)\n-รูปถ่ายสินค้า(ถ้ามี)","note":"","arrow":""},{"actor":"แผนกบัญชี","text":"ต้องส่งเอกสารการเบิกเงินภายในวันที่ 10 ของทุกเดือน ก่อนเวลา 12.00 น.","note":"หากเลยเวลาที่กำหนด จะถูกปัดไปได้เงินในรอบเดือนถัดไปทันที","arrow":"ตรวจสอบเอกสารการเบิกเงิน"}]}},{"actor":"ผู้ทำเบิก","text":"จัดเตรียมเอกสารสำหรับการเบิกเงิน","note":"","arrow":"การเบิกและเคลียร์เงินทดรองจ่าย"},{"actor":"ผู้เบิกเงิน","text":"เอกสารประกอบการเบิกเงิน\n-ใบเบิกค่าใช้จ่ายในการเดินทางปฎิบัติงาน\n-เอกสารแนบ (ถ้ามี)\n-บันทึกข้อความ (ถ้ามี)\n-ใบสรุปค่าใช้จ่ายในการเดินทาง (ถ้ามี)","note":"","arrow":"การเบิกเงินทดรองจ่าย"},{"actor":"ผู้เบิกเงิน","text":"หลังจากดำเนินการเสร็จ จะต้องเอาเอกสาร\nเอกสารประกอบการเคลียร์เงินทดรองจ่าย\n-ใบสรุปค่าใช้จ่ายในการเดินทาง (ถ้ามี)\n-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)\n*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง\n-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)\n-รูปถ่ายสินค้า(ถ้ามี)\n-สลิปการโอนเงินคืน (กรณีมีเงินเหลือ) *ต้องมาพร้อมเอกสารใบเคลียร์เงินทดรองจ่าย","note":"","arrow":"เคลียร์เงินทดรองจ่าย ภายใน 7วัน"},{"actor":"แผนกบัญชี","text":"ทำหน้าที่รับเอกสารและตรวจสอบจำนวนเงินที่โอนคืน","note":"หากเอกสารไม่ครบและมีการโอนเงินที่ขาดมา จะถือว่าไม่มีเอกสารการเคลียร์","arrow":""}]},{"id":"s1","name":"Flow 2: สินค้าในประเทศ","icon":"🛍️","nodes":[{"actor":"แผนกจัดซื้อ","text":"เปิดใบสั่งซื้อ (PO)","note":"รับจากใบสั่งซื้อ","arrow":""},{"actor":"แผนกคลัง","text":"จัดทำ Template ส่งให้ Wice","note":"","arrow":"ส่ง PO 2 ฉบับ 1) แผนกบัญชี 2) แผนกคลัง"},{"actor":"คลัง Wice","text":"รับของพร้อมส่ง Template ให้ Grev","note":"","arrow":""},{"actor":"แผนกคลัง","text":"ตรวจนับสินค้า → กดรับสินค้า (RN)\n","note":"รับจากใบสั่งซื้อ(PO)","arrow":""},{"actor":"แผนกคลัง","text":"นำเอกสารส่งแผนกบัญชี\n","note":"(ใบแจ้งหนี้, ใบกำกับภาษี/ใบเสร็จ, ใบส่งของ, ใบรับสินค้า)","arrow":"แผนกคลังประสานติดต่อรับเอกสารจากคลังWice"},{"actor":"แผนกบัญชี","text":"ตั้งแจ้งหนี้ซื้อ (PIV)","note":"ต้องมีเอกสารครบถ้วน","arrow":"แผนกบัญชีตรวจสอบเอกสารพร้อมเซ็นรับเอกสาร"},{"actor":"แผนกบัญชี","text":"จัดทำสรุปใบแจ้งหนี้\n(ข้อมูล PIV + ใบรับ RN)","note":"วันที่เอกสาร(ตรงกับวันที่แจ้งหนี้)","arrow":"ตรวจสอบเอกสาร 1)PIV 2)RN"},{"actor":"แผนกบัญชี","text":"จ่ายเงินตาม Due Date","note":"","arrow":""}],"recognition":[{"label":"PIV","detail":"ยึดตามวันที่ Invoice"},{"label":"RN","detail":"ยึดตามวันที่ใบรับ = ตรงกับวันที่ Wice รับของ"},{"label":"Cogs","detail":"ยึดตามวันที่ RN"},{"label":"สรุปแจ้งหนี้ซื้อ","detail":"ใช้ข้อมูล PIV + RN (วันที่ Invoice)"},{"label":"GL, TB","detail":"ยึดตามวันที่สรุปใบแจ้งหนี้ซื้อ"}]},{"id":"s2","name":"Flow 3: สินค้าต่างประเทศ","icon":"🌏","nodes":[{"actor":"แผนกจัดซื้อ","text":"เปิดใบสั่งซื้อ (PO)","note":"รับจากใบขอซื้อ","arrow":""},{"actor":"แผนกคลัง","text":"จัดทำ Template ส่งให้ Wice","note":"","arrow":"ส่ง PO 2 ฉบับ 1) แผนกบัญชี 2) แผนกคลัง"},{"actor":"แผนกบัญชี","text":"ตั้งแจ้งหนี้ซื้อ (PIM)\n","note":"หลังจากได้รับเอกสาร(ใบแจ้งหนี้, ใบขนสินค้า, ใบรับสินค้า)","arrow":""},{"actor":"แผนกคลัง","text":"กดใบรับสินค้า(RN)\n","note":"รับจาก PIM","arrow":""},{"actor":"แผนกบัญชี","text":"ปรับปรุงสินค้า\nDr.สินค้าระหว่างทาง\nCr.ซื้อสินค้า","note":"พร้อมรับเอกสารใบรับสินค้า(RN)","arrow":"กดใบรับสินค้า(RN) → คลังระหว่างทาง"},{"actor":"คลัง Wice","text":"รับของพร้อมส่ง Template ให้ Grev","note":"","arrow":""},{"actor":"แผนกคลัง","text":"กดใบสั่งย้าย","note":"","arrow":""},{"actor":"แผนกบัญชี","text":"ปรับปรุงสินค้า\nDr.ซื้อสินค้า\nCr.สินค้าระหว่างทาง","note":"พร้อมรับเอกสารใบสั่งย้าย","arrow":"จากคลังระหว่างทาง → คลัง Wice"},{"actor":"แผนกบัญชี","text":"จัดสรรต้นทุน","note":"PIM+คชจ.Shipping+ภาษีอากร)","arrow":""},{"actor":"แผนกบัญชี","text":"จ่ายเงินตาม Due Date","note":"","arrow":""}],"recognition":[{"label":"PIM","detail":"ยึดตามวันที่ Invoice"},{"label":"RN","detail":"ยึดตามวันที่ใบรับ = ตรงกับวันที่ Wice รับของ"},{"label":"Cogs","detail":"ยึดตามวันที่ RN"},{"label":"จัดสรรต้นทุน","detail":"ยึดตามวันที่ Invoice"},{"label":"GL, TB","detail":"ยึดตามวันที่ Invoice"}]},{"id":"s3","name":"Flow 4: ค่าใช้จ่ายทั่วไป","icon":"📄","nodes":[{"actor":"ผู้สั่งทำ","text":"จัดทำ PR / PO","note":"","arrow":""},{"actor":"ผู้สั่งทำ / ผู้มีอำนาจ","text":"PR / PO ได้รับการอนุมัติ","note":"","arrow":""},{"actor":"แผนกบัญชี","text":"รับเอกสาร","note":"","arrow":""},{"actor":"แผนกบัญชี","text":"ดึง PO เพื่อตั้งเจ้าหนี้ (PIV)","note":"","arrow":""},{"actor":"แผนกบัญชี","text":"ดำเนินการจ่ายเงิน\n(PV / Payment)","note":"","arrow":""}]},{"id":"s10","name":"Flow 5 : การเปิด PO พลัสกอล์ฟ","icon":"📋","nodes":[{"actor":"แผนก SALE","text":"สรุปราคาและเงื่อนไขกับซัพพลายเออร์","note":"-ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)","arrow":""},{"actor":"ซัพพลายเออร์","text":"ซัพพลายเออร์ (คุณโอ๋) ยืนยันใบสั่งทำโลโก้","note":"-ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)","arrow":""},{"actor":"แผนกคลัง","text":"จัดส่งลูกกอล์ฟและใบสั่งทำโลโก้ให้ซัพพลายเออร์","note":"-ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(ลายเซ็นต์ผู้รับทำโลโก้)","arrow":"รอบจัดส่งลูกกอล์ฟ (ทุกวันพุธ)"},{"actor":"แผนก SALE","text":"รับเอกสารจากแผนกคลัง","note":"-ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(พร้อมลายเซ็นต์ผู้รับทำโลโก้)","arrow":"ส่งคืนเอกสารให้แผนก SALE (ภายในวันพุธ)"},{"actor":"ซัพพลายเออร์","text":"ซัพพลายเออร์ (คุณโอ๋) จัดส่งใบเสนอราคา","note":"-ใบเสนอราคา","arrow":"รอบส่งใบเสนอราคา(ทุกวันจันทร์)"},{"actor":"แผนก SALE","text":"ปริ้นท์ใบเสนอราคาพร้อมเซ็นต์+ใบสั่งทำโลโก้","note":"-ใบเสนอราคา(ที่มีลายเซ็นต์) / -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(พร้อมลายเซ็นต์ผู้รับทำโลโก้)","arrow":""},{"actor":"แผนกบัญชี","text":"รับเอกสารจากแผนก SALE เพื่อเปิด PO และส่งอนุมัติ","note":"-ใบเสนอราคา(ที่มีลายเซ็นต์) / -ใบสั่งทำโลโก้(ลายเซ็นต์ผู้สั่งทำ)+(พร้อมลายเซ็นต์ผู้รับทำโลโก้)","arrow":"ส่งมอบเอกสารให้แผนกบัญชี (ภายในวันจันทร์)"}]}];/*SHEETS_END*/
+let currentSheetIdx = 0;
+let addingToSheet = 0;
+let sheetIdCounter = 10;
+
+// ============================================================
+// RENDER TABS
+// ============================================================
+function renderTabs() {
+  const list = document.getElementById('tabsList');
+  list.innerHTML = '';
+  sheets.forEach((sheet, i) => {
+    const color = pickColor(i);
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (i === currentSheetIdx ? ' active' : '');
+    btn.style.borderBottomColor = i === currentSheetIdx ? color : 'transparent';
+    btn.dataset.idx = i;
+    btn.innerHTML = `
+      <span class="tab-dot" style="background:${color}"></span>
+      <span class="tab-label" id="tablabel-${i}">${esc(sheet.icon)} ${esc(sheet.name)}</span>
+      <button class="tab-del" onclick="deleteSheet(${i},event)" title="ลบชีทนี้">✕</button>
+    `;
+    btn.addEventListener('click', (e) => {
+      if (e.target.classList.contains('tab-del')) return;
+      switchTab(i);
+    });
+    // Double-click to rename
+    btn.addEventListener('dblclick', (e) => {
+      if (e.target.classList.contains('tab-del')) return;
+      startRenameTab(i);
+    });
+    list.appendChild(btn);
+  });
+}
+
+function startRenameTab(idx) {
+  const label = document.getElementById('tablabel-' + idx);
+  if (!label) return;
+  const sheet = sheets[idx];
+  const inp = document.createElement('input');
+  inp.className = 'tab-rename-input';
+  inp.value = sheet.name;
+  inp.onclick = e => e.stopPropagation();
+  inp.onkeydown = (e) => {
+    if (e.key === 'Enter') { sheet.name = inp.value.trim() || sheet.name; renderTabs(); renderSheet(idx); }
+    if (e.key === 'Escape') renderTabs();
+    e.stopPropagation();
+  };
+  inp.onblur = () => { sheet.name = inp.value.trim() || sheet.name; renderTabs(); renderSheet(idx); };
+  label.replaceWith(inp);
+  inp.focus(); inp.select();
+}
+
+// ============================================================
+// RENDER SHEETS (main content)
+// ============================================================
+function renderMain() {
+  const main = document.getElementById('mainContent');
+  main.innerHTML = '';
+  sheets.forEach((sheet, i) => {
+    const div = document.createElement('div');
+    div.className = 'sheet' + (i === currentSheetIdx ? ' active' : '');
+    div.id = 'sheet-' + i;
+    div.innerHTML = buildSheetHTML(i);
+    main.appendChild(div);
+  });
+  // Render lanes + actors
+  sheets.forEach((_, i) => { renderLane(i); renderActors(i); });
+}
+
+function renderSheet(idx) {
+  const div = document.getElementById('sheet-' + idx);
+  if (!div) { renderMain(); return; }
+  div.innerHTML = buildSheetHTML(idx);
+  renderLane(idx);
+  renderActors(idx);
+}
+
+function buildSheetHTML(i) {
+  const sheet = sheets[i];
+  const color = pickColor(i);
+  const recHtml = buildRecHTML(i);
+  return `
+    <div class="flow-header">
+      <div class="flow-title-area">
+        <span style="font-size:22px">${esc(sheet.icon)}</span>
+        <span class="sheet-title-display" id="stitle-${i}" ondblclick="startRenameSheet(${i})" title="ดับเบิ้ลคลิกเพื่อแก้ไขชื่อ">${esc(sheet.name)}</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline btn-sm" onclick="openAddNode(${i})">+ เพิ่มขั้นตอน</button>
+        ${sheets.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="deleteSheet(${i},event)">🗑 ลบชีทนี้</button>` : ''}
+      </div>
+    </div>
+    <div class="actors-bar" id="actors-${i}"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:${color}"></div>คลิก = แก้ไข</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>+ เพิ่มขั้นตอน</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Hover → ✕ = ลบ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>ดับเบิ้ลคลิกชื่อ = เปลี่ยนชื่อ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>คลิก node → ⑂ เพิ่มสาขาซ้าย-ขวา</div>
+    </div>
+    <div class="flow-canvas"><div class="flow-lane" id="lane-${i}"></div></div>
+    ${recHtml}
+  `;
+}
+
+function editRecHeader(sheetIdx, col, el) {
+  const key = col === 1 ? 'recHeader1' : 'recHeader2';
+  const current = sheets[sheetIdx][key] || (col === 1 ? 'รายการ' : 'เกณฑ์');
+  el.innerHTML = `<input class="rec-cell-edit" value="${esc(current)}" style="width:100%;min-width:80px">`;
+  const inp = el.querySelector('input');
+  inp.focus(); inp.select();
+  const save = () => {
+    const v = inp.value.trim();
+    sheets[sheetIdx][key] = v || current;
+    renderSheet(sheetIdx);
+    showToast('บันทึกหัวตารางแล้ว ✓');
+  };
+  inp.onblur = save;
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
+    if (e.key === 'Escape') renderSheet(sheetIdx);
+    e.stopPropagation();
+  };
+}
+
+function toggleNotes(sheetIdx) {
+  sheets[sheetIdx].notesOpen = !sheets[sheetIdx].notesOpen;
+  const el = document.getElementById('notes-' + sheetIdx);
+  if (el) el.classList.toggle('open', sheets[sheetIdx].notesOpen);
+}
+
+function addNote(sheetIdx) {
+  const inp = document.getElementById('noteinput-' + sheetIdx);
+  const text = inp.value.trim();
+  if (!text) { showToast('กรุณาพิมพ์โน้ต'); return; }
+  if (!sheets[sheetIdx].notes) sheets[sheetIdx].notes = [];
+  sheets[sheetIdx].notes.push(text);
+  sheets[sheetIdx].notesOpen = true;
+  inp.value = '';
+  renderSheet(sheetIdx);
+  showToast('เพิ่มโน้ตแล้ว ✓');
+}
+
+function deleteNote(sheetIdx, noteIdx, e) {
+  e.stopPropagation();
+  sheets[sheetIdx].notes.splice(noteIdx, 1);
+  renderSheet(sheetIdx);
+  showToast('ลบโน้ตแล้ว');
+}
+
+// ============================================================
+// RECOGNITION TABLE
+// ============================================================
+const REC_LABELS = ['PIM','RN','Cogs','จัดสรรต้นทุน','GL, TB','Payment','PIV','PO'];
+
+function toggleRec(sheetIdx) {
+  const sheets_ = sheets; // alias
+  sheets_[sheetIdx].recOpen = !sheets_[sheetIdx].recOpen;
+  const el = document.getElementById('rec-' + sheetIdx);
+  if (el) el.classList.toggle('open', sheets_[sheetIdx].recOpen);
+}
+
+function buildRecHTML(i) {
+  const sheet = sheets[i];
+  const rows = sheet.recognition || [];
+  const isOpen = sheet.recOpen ? 'open' : '';
+
+  // Editable headers (col1, col2)
+  const h1 = sheet.recHeader1 || 'รายการ';
+  const h2 = sheet.recHeader2 || 'เกณฑ์';
+
+  const labelOpts = REC_LABELS.map(l => `<option>${esc(l)}</option>`).join('') + '<option value="__custom__">Custom…</option>';
+
+  const bodyRows = rows.length ? rows.map((r, ri) => `
+    <tr>
+      <td>
+        <div class="rec-label-cell">
+          <button class="rec-row-del" onclick="deleteRecRow(${i},${ri},event)">✕</button>
+          <span class="rec-label-text" ondblclick="startEditRecCell(${i},${ri},0,this)">${esc(r.label)}</span>
+        </div>
+      </td>
+      <td ondblclick="startEditRecCell(${i},${ri},1,this)">${esc(r.detail)}</td>
+    </tr>`).join('')
+  : '<tr><td colspan="2" class="rec-empty">ยังไม่มีรายการ — กด + เพิ่มรายการ</td></tr>';
+
+  // Notes section
+  const notes = sheet.notes || [];
+  const notesIsOpen = sheet.notesOpen ? 'open' : '';
+  const notesRows = notes.map((n, ni) => `
+    <div class="note-row" id="noterow-${i}-${ni}">
+      <div class="note-row-content">${esc(n)}</div>
+      <button class="note-row-del" onclick="deleteNote(${i},${ni},event)">✕</button>
+    </div>`).join('') || '<div class="rec-empty">ยังไม่มีโน้ต</div>';
+
+  return `<div class="rec-section ${isOpen}" id="rec-${i}">
+    <div class="rec-toggle-bar" onclick="toggleRec(${i})">
+      <span>📋</span>
+      <span>การรับรู้รายการ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(${rows.length} รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <table class="rec-table">
+        <tr>
+          <th style="width:35%">
+            <span class="rec-th-text" ondblclick="editRecHeader(${i},1,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">${esc(h1)}</span>
+          </th>
+          <th>
+            <span class="rec-th-text" ondblclick="editRecHeader(${i},2,this)" title="ดับเบิ้ลคลิกเพื่อแก้ไขหัวตาราง">${esc(h2)}</span>
+          </th>
+        </tr>
+        ${bodyRows}
+      </table>
+      <div class="rec-add-row">
+        <select id="recsel-${i}" onchange="toggleCustomInput(${i})">
+          <option value="">-- เลือกหัวรายการ --</option>
+          ${labelOpts}
+        </select>
+        <input id="reccustom-${i}" placeholder="พิมพ์หัวรายการเอง" style="display:none;max-width:150px">
+        <input id="recdetail-${i}" placeholder="เกณฑ์ / รายละเอียด">
+        <button class="rec-add-confirm" onclick="addRecRow(${i})">+ เพิ่มรายการ</button>
+      </div>
+    </div>
+  </div>
+  <div class="notes-section ${notesIsOpen}" id="notes-${i}">
+    <div class="rec-toggle-bar" onclick="toggleNotes(${i})">
+      <span>📝</span>
+      <span>โน้ต / หมายเหตุ</span>
+      <span style="font-size:11px;color:var(--text2);font-weight:400;margin-left:4px">(${notes.length} รายการ)</span>
+      <span class="rec-toggle-arrow">▼</span>
+    </div>
+    <div class="rec-body">
+      <div class="notes-list" id="noteslist-${i}">${notesRows}</div>
+      <div class="rec-add-row">
+        <input id="noteinput-${i}" placeholder="พิมพ์โน้ต / หมายเหตุ..." style="flex:1">
+        <button class="rec-add-confirm" onclick="addNote(${i})">+ เพิ่มโน้ต</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCustomInput(sheetIdx) {
+  const sel = document.getElementById('recsel-' + sheetIdx);
+  const inp = document.getElementById('reccustom-' + sheetIdx);
+  inp.style.display = sel.value === '__custom__' ? '' : 'none';
+}
+
+function addRecRow(sheetIdx) {
+  const sel = document.getElementById('recsel-' + sheetIdx);
+  const custInp = document.getElementById('reccustom-' + sheetIdx);
+  const detInp = document.getElementById('recdetail-' + sheetIdx);
+  let label = sel.value === '__custom__' ? custInp.value.trim() : sel.value.trim();
+  const detail = detInp.value.trim();
+  if (!label) { showToast('กรุณาเลือกหรือพิมพ์หัวรายการ'); return; }
+  if (!detail) { showToast('กรุณาระบุเกณฑ์'); return; }
+  if (!sheets[sheetIdx].recognition) sheets[sheetIdx].recognition = [];
+  sheets[sheetIdx].recognition.push({ label, detail });
+  sheets[sheetIdx].recOpen = true;
+  renderSheet(sheetIdx);
+  showToast('เพิ่มรายการแล้ว ✓');
+}
+
+function deleteRecRow(sheetIdx, rowIdx, e) {
+  e.stopPropagation();
+  sheets[sheetIdx].recognition.splice(rowIdx, 1);
+  renderSheet(sheetIdx);
+  showToast('ลบรายการแล้ว');
+}
+
+function startEditRecCell(sheetIdx, rowIdx, col, el) {
+  const row = sheets[sheetIdx].recognition[rowIdx];
+  const current = col === 0 ? row.label : row.detail;
+  if (col === 0) {
+    // Use select for label column
+    const labelOpts = REC_LABELS.map(l => `<option${l===current?' selected':''}>${l}</option>`).join('');
+    el.innerHTML = `<div class="rec-inline-edit">
+      <select class="rec-cell-edit" onchange="saveRecCell(${sheetIdx},${rowIdx},${col},this.value)">
+        ${labelOpts}
+        <option value="__custom__"${!REC_LABELS.includes(current)?' selected':''}>Custom…</option>
+      </select>
+    </div>`;
+    if (!REC_LABELS.includes(current)) {
+      const wrap = el.querySelector('.rec-inline-edit');
+      const inp = document.createElement('input');
+      inp.className = 'rec-cell-edit';
+      inp.value = current;
+      inp.onblur = () => saveRecCell(sheetIdx, rowIdx, col, inp.value.trim());
+      inp.onkeydown = e => { if(e.key==='Enter') saveRecCell(sheetIdx,rowIdx,col,inp.value.trim()); if(e.key==='Escape') renderSheet(sheetIdx); };
+      wrap.appendChild(inp);
+      setTimeout(() => inp.focus(), 50);
+    }
+  } else {
+    el.innerHTML = `<input class="rec-cell-edit" value="${esc(current)}">`;
+    const inp = el.querySelector('input');
+    inp.focus(); inp.select();
+    inp.onblur = () => saveRecCell(sheetIdx, rowIdx, col, inp.value.trim());
+    inp.onkeydown = e => {
+      if (e.key === 'Enter') saveRecCell(sheetIdx, rowIdx, col, inp.value.trim());
+      if (e.key === 'Escape') renderSheet(sheetIdx);
+      e.stopPropagation();
+    };
+  }
+}
+
+function saveRecCell(sheetIdx, rowIdx, col, value) {
+  if (!value || value === '__custom__') { renderSheet(sheetIdx); return; }
+  const row = sheets[sheetIdx].recognition[rowIdx];
+  if (col === 0) row.label = value; else row.detail = value;
+  renderSheet(sheetIdx);
+  showToast('บันทึกแล้ว ✓');
+}
+
+// ============================================================
+// EDIT ARROW LABEL (inline)
+// ============================================================
+function startEditArrow(sheetIdx, nodeIdx, arrowEl, color) {
+  // Remove any existing editor
+  document.querySelectorAll('.arrow-editor').forEach(e => e.remove());
+
+  const wrap = document.getElementById(`arrowlabel-${sheetIdx}-${nodeIdx}`);
+  const current = sheets[sheetIdx].nodes[nodeIdx].arrow || '';
+
+  const editor = document.createElement('div');
+  editor.className = 'arrow-editor';
+  editor.innerHTML = `
+    <input id="arrowinput-${sheetIdx}-${nodeIdx}" type="text" value="${esc(current)}" placeholder="ข้อความบนลูกศร" maxlength="40">
+    <button class="arrow-editor-ok" onclick="saveArrow(${sheetIdx},${nodeIdx})">✓</button>
+    <button class="arrow-editor-clear" onclick="clearArrow(${sheetIdx},${nodeIdx})" title="ลบป้าย">✕</button>
+  `;
+  wrap.innerHTML = '';
+  wrap.appendChild(editor);
+
+  const inp = document.getElementById(`arrowinput-${sheetIdx}-${nodeIdx}`);
+  inp.focus(); inp.select();
+  inp.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); saveArrow(sheetIdx, nodeIdx); }
+    if (e.key === 'Escape') renderLane(sheetIdx);
+    e.stopPropagation();
+  };
+  // Click outside closes
+  setTimeout(() => {
+    document.addEventListener('click', function handler(e) {
+      if (!editor.contains(e.target) && !arrowEl.contains(e.target)) {
+        renderLane(sheetIdx);
+        document.removeEventListener('click', handler);
+      }
+    });
+  }, 10);
+}
+
+function saveArrow(sheetIdx, nodeIdx) {
+  const val = document.getElementById(`arrowinput-${sheetIdx}-${nodeIdx}`)?.value.trim() || '';
+  sheets[sheetIdx].nodes[nodeIdx].arrow = val;
+  renderLane(sheetIdx);
+  showToast('บันทึกป้ายลูกศรแล้ว ✓');
+}
+
+function clearArrow(sheetIdx, nodeIdx) {
+  sheets[sheetIdx].nodes[nodeIdx].arrow = '';
+  renderLane(sheetIdx);
+  showToast('ลบป้ายลูกศรแล้ว');
+}
+
+// ============================================================
+// ACTORS BAR
+const CHIP_COLORS = [
+  { bg: 'rgba(79,142,247,0.13)', border: 'rgba(79,142,247,0.35)', text: '#7eb3ff', dot: '#4f8ef7' },
+  { bg: 'rgba(56,217,169,0.11)', border: 'rgba(56,217,169,0.3)',  text: '#38d9a9', dot: '#38d9a9' },
+  { bg: 'rgba(255,212,59,0.11)', border: 'rgba(255,212,59,0.3)',  text: '#ffd43b', dot: '#ffd43b' },
+  { bg: 'rgba(255,124,92,0.11)', border: 'rgba(255,124,92,0.3)',  text: '#ff7c5c', dot: '#ff7c5c' },
+  { bg: 'rgba(192,132,252,0.11)',border: 'rgba(192,132,252,0.3)', text: '#c084fc', dot: '#c084fc' },
+  { bg: 'rgba(251,146,60,0.11)', border: 'rgba(251,146,60,0.3)',  text: '#fb923c', dot: '#fb923c' },
+  { bg: 'rgba(52,211,153,0.11)', border: 'rgba(52,211,153,0.3)',  text: '#34d399', dot: '#34d399' },
+  { bg: 'rgba(244,114,182,0.11)',border: 'rgba(244,114,182,0.3)', text: '#f472b6', dot: '#f472b6' },
+];
+
+function strHash(s) {
+  let h = 0;
+  for (let c of s) h = (h * 31 + c.charCodeAt(0)) & 0xffff;
+  return h;
+}
+
+function renderActors(sheetIdx) {
+  const bar = document.getElementById('actors-' + sheetIdx);
+  if (!bar) return;
+  const nodes = sheets[sheetIdx].nodes;
+
+  // Collect unique actors preserving order of first appearance
+  const seen = new Map(); // actor -> chip color index
+  let colorIdx = 0;
+  nodes.forEach(n => {
+    const a = (n.actor || '').trim();
+    if (a && !seen.has(a)) {
+      seen.set(a, strHash(a) % CHIP_COLORS.length);
+      colorIdx++;
+    }
+  });
+
+  if (seen.size === 0) {
+    bar.innerHTML = `<span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span><span class="actors-empty">ยังไม่มีผู้เกี่ยวข้อง</span>`;
+    return;
+  }
+
+  const chips = [...seen.entries()].map(([actor, ci]) => {
+    const c = CHIP_COLORS[ci];
+    return `<span class="actor-chip" style="background:${c.bg};border-color:${c.border};color:${c.text}">
+      <span class="actor-chip-dot" style="background:${c.dot}"></span>${esc(actor)}
+    </span>`;
+  }).join('');
+
+  bar.innerHTML = `<span class="actors-bar-label">👥 ผู้เกี่ยวข้อง</span>${chips}`;
+}
+
+function startRenameSheet(idx) {
+  const span = document.getElementById('stitle-' + idx);
+  if (!span) return;
+  const sheet = sheets[idx];
+  const inp = document.createElement('input');
+  inp.className = 'sheet-title-input';
+  inp.value = sheet.name;
+  inp.onkeydown = (e) => {
+    if (e.key === 'Enter') { sheet.name = inp.value.trim() || sheet.name; renderSheet(idx); renderTabs(); }
+    if (e.key === 'Escape') renderSheet(idx);
+  };
+  inp.onblur = () => { sheet.name = inp.value.trim() || sheet.name; renderSheet(idx); renderTabs(); };
+  span.replaceWith(inp);
+  inp.focus(); inp.select();
+}
+
+// ============================================================
+// RENDER LANE (nodes)
+// ============================================================
+function renderLane(sheetIdx) {
+  const lane = document.getElementById('lane-' + sheetIdx);
+  if (!lane) return;
+  lane.innerHTML = '';
+  const color = pickColor(sheetIdx);
+  const nodes = sheets[sheetIdx].nodes;
+
+  nodes.forEach((node, i) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'node-wrapper';
+
+    if (i > 0) {
+      const arrow = document.createElement('div');
+      arrow.className = 'arrow';
+      arrow.style.cssText = 'cursor:pointer;position:relative;';
+      arrow.title = 'คลิกเพื่อแก้ไขป้ายลูกศร';
+      arrow.innerHTML = `
+        <div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),${color})"></div>
+        <div class="arrow-label-wrap" id="arrowlabel-${sheetIdx}-${i}">
+          ${node.arrow
+            ? `<div class="arrow-label arrow-label-set" style="border-color:${color};color:${color}">${esc(node.arrow)}</div>`
+            : `<div class="arrow-label arrow-label-empty">+ ป้าย</div>`}
+        </div>
+        <div class="arrow-head" style="color:${color}">▼</div>
+      `;
+      arrow.addEventListener('click', () => startEditArrow(sheetIdx, i, arrow, color));
+      lane.appendChild(arrow);
+    }
+
+    const nodeEl = document.createElement('div');
+    nodeEl.className = 'node' + (node.split ? ' has-split' : '');
+    nodeEl.dataset.idx = i;
+    const total = nodes.length;
+    nodeEl.innerHTML = `
+      <button class="node-del" onclick="deleteNode(${sheetIdx},${i},event)" title="ลบ">✕</button>
+      <div class="node-move-controls" id="nmove-${sheetIdx}-${i}">
+        <button class="node-move-btn" onclick="openMoveNode(${sheetIdx},${i},event,'up')" title="เลื่อนขึ้น" ${i===0?'disabled':''}>▲</button>
+        <span class="node-move-pos">${i+1}/${total}</span>
+        <button class="node-move-btn" onclick="openMoveNode(${sheetIdx},${i},event,'down')" title="เลื่อนลง" ${i===total-1?'disabled':''}>▼</button>
+      </div>
+      <div class="node-actor" style="color:${color}">${esc(node.actor)}</div>
+      <div class="node-text" id="ntext-${sheetIdx}-${i}">${esc(node.text).replace(/\n/g,'<br>')}</div>
+      ${node.note ? `<div class="node-note">📌 ${esc(node.note)}</div>` : ''}
+      ${node.split ? `<div class="split-badge" onclick="openSplitModal(${sheetIdx},${i},event)">⑂ แยกสาขา: ${esc(node.split.leftLabel||'ซ้าย')} / ${esc(node.split.rightLabel||'ขวา')}</div>` : ''}
+      <div class="edit-controls">
+        <button class="btn btn-outline btn-sm" onclick="cancelEdit(${sheetIdx},${i})">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm" onclick="saveNode(${sheetIdx},${i})">บันทึก</button>
+      </div>
+    `;
+    nodeEl.addEventListener('click', (e) => {
+      if (e.target.classList.contains('node-del') || e.target.closest('.edit-controls') || e.target.closest('.node-move-controls') || e.target.closest('.split-badge')) return;
+      if (!nodeEl.classList.contains('editing')) startEdit(sheetIdx, i, nodeEl, node);
+    });
+    wrapper.appendChild(nodeEl);
+    lane.appendChild(wrapper);
+
+    // Render split branch below this node if it has one
+    if (node.split) {
+      lane.appendChild(buildSplitBranchEl(sheetIdx, i, node, color));
+    }
+  });
+
+  // Add node button
+  const wrap2 = document.createElement('div');
+  wrap2.style.cssText = 'display:flex;flex-direction:column;align-items:center;width:100%';
+  const arrowEnd = document.createElement('div');
+  arrowEnd.className = 'arrow';
+  arrowEnd.innerHTML = `<div class="arrow-line" style="background:linear-gradient(to bottom,var(--border),${color});opacity:0.25"></div>`;
+  wrap2.appendChild(arrowEnd);
+  const addBtn = document.createElement('button');
+  addBtn.className = 'add-node-btn';
+  addBtn.innerHTML = '<span style="font-size:17px">+</span> เพิ่มขั้นตอน';
+  addBtn.onclick = () => openAddNode(sheetIdx);
+  wrap2.appendChild(addBtn);
+  lane.appendChild(wrap2);
+
+  // Always update actors bar after lane renders
+  renderActors(sheetIdx);
+}
+
+function buildSplitBranchEl(sheetIdx, nodeIdx, node, color) {
+  const sp = node.split;
+  const leftColor = '#38d9a9';
+  const rightColor = '#ffd43b';
+
+  const container = document.createElement('div');
+  container.style.cssText = 'width:100%;max-width:680px;';
+
+  // Top fork arrow row
+  const forkRow = document.createElement('div');
+  forkRow.style.cssText = 'display:flex;justify-content:center;align-items:flex-start;width:100%;position:relative;margin-top:2px;';
+
+  // Left arrow
+  const leftArrowCol = document.createElement('div');
+  leftArrowCol.style.cssText = 'display:flex;flex-direction:column;align-items:center;flex:1;';
+  leftArrowCol.innerHTML = `
+    <div style="display:flex;align-items:center;gap:0;width:100%;justify-content:flex-end;">
+      <div style="height:2px;background:${leftColor};opacity:0.5;flex:1;margin-top:10px;margin-right:0"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="arrow-line" style="background:${leftColor};height:18px"></div>
+        <div class="arrow-head" style="color:${leftColor}">▼</div>
+      </div>
+    </div>`;
+
+  // Right arrow
+  const rightArrowCol = document.createElement('div');
+  rightArrowCol.style.cssText = 'display:flex;flex-direction:column;align-items:center;flex:1;';
+  rightArrowCol.innerHTML = `
+    <div style="display:flex;align-items:center;gap:0;width:100%;justify-content:flex-start;">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="arrow-line" style="background:${rightColor};height:18px"></div>
+        <div class="arrow-head" style="color:${rightColor}">▼</div>
+      </div>
+      <div style="height:2px;background:${rightColor};opacity:0.5;flex:1;margin-top:10px;margin-left:0"></div>
+    </div>`;
+
+  forkRow.appendChild(leftArrowCol);
+  forkRow.appendChild(rightArrowCol);
+  container.appendChild(forkRow);
+
+  // Branch columns
+  const branchRow = document.createElement('div');
+  branchRow.className = 'split-container';
+
+  // LEFT branch
+  const leftBranch = document.createElement('div');
+  leftBranch.className = 'split-branch split-branch-left';
+  leftBranch.style.cssText = 'padding:0 8px;';
+
+  const leftLabel = document.createElement('div');
+  leftLabel.className = 'split-branch-label';
+  leftLabel.textContent = sp.leftLabel || 'ซ้าย';
+  leftBranch.appendChild(leftLabel);
+
+  (sp.leftNodes || []).forEach((n, ni) => {
+    if (ni > 0) {
+      const a = document.createElement('div');
+      a.className = 'arrow';
+      a.style.cssText = 'cursor:pointer;position:relative;';
+      a.title = 'คลิกแก้ไขป้าย';
+      a.innerHTML = `<div class="arrow-line" style="background:${leftColor}"></div>
+        <div class="arrow-label-wrap" id="splitarrow-${sheetIdx}-${nodeIdx}-L-${ni}">
+          ${n.arrow ? `<div class="arrow-label arrow-label-set" style="border-color:${leftColor};color:${leftColor}">${esc(n.arrow)}</div>` : `<div class="arrow-label arrow-label-empty">+ ป้าย</div>`}
+        </div>
+        <div class="arrow-head" style="color:${leftColor}">▼</div>`;
+      a.addEventListener('click', () => startEditSplitArrow(sheetIdx, nodeIdx, 'L', ni, a, leftColor));
+      leftBranch.appendChild(a);
+    }
+    const nEl = makeSplitNodeEl(sheetIdx, nodeIdx, 'L', ni, n, leftColor);
+    leftBranch.appendChild(nEl);
+  });
+
+  // Add split node btn - left
+  const addL = document.createElement('button');
+  addL.className = 'add-node-btn';
+  addL.style.cssText = 'font-size:11.5px;padding:6px 10px;margin-top:5px;border-color:rgba(56,217,169,0.4);color:#38d9a9;';
+  addL.innerHTML = '+ เพิ่มขั้นตอน (ซ้าย)';
+  addL.onclick = () => openAddSplitNode(sheetIdx, nodeIdx, 'L');
+  leftBranch.appendChild(addL);
+
+  // Divider
+  const div = document.createElement('div');
+  div.className = 'split-divider';
+
+  // RIGHT branch
+  const rightBranch = document.createElement('div');
+  rightBranch.className = 'split-branch split-branch-right';
+  rightBranch.style.cssText = 'padding:0 8px;';
+
+  const rightLabel = document.createElement('div');
+  rightLabel.className = 'split-branch-label';
+  rightLabel.textContent = sp.rightLabel || 'ขวา';
+  rightBranch.appendChild(rightLabel);
+
+  (sp.rightNodes || []).forEach((n, ni) => {
+    if (ni > 0) {
+      const a = document.createElement('div');
+      a.className = 'arrow';
+      a.style.cssText = 'cursor:pointer;position:relative;';
+      a.title = 'คลิกแก้ไขป้าย';
+      a.innerHTML = `<div class="arrow-line" style="background:${rightColor}"></div>
+        <div class="arrow-label-wrap" id="splitarrow-${sheetIdx}-${nodeIdx}-R-${ni}">
+          ${n.arrow ? `<div class="arrow-label arrow-label-set" style="border-color:${rightColor};color:${rightColor}">${esc(n.arrow)}</div>` : `<div class="arrow-label arrow-label-empty">+ ป้าย</div>`}
+        </div>
+        <div class="arrow-head" style="color:${rightColor}">▼</div>`;
+      a.addEventListener('click', () => startEditSplitArrow(sheetIdx, nodeIdx, 'R', ni, a, rightColor));
+      rightBranch.appendChild(a);
+    }
+    const nEl = makeSplitNodeEl(sheetIdx, nodeIdx, 'R', ni, n, rightColor);
+    rightBranch.appendChild(nEl);
+  });
+
+  // Add split node btn - right
+  const addR = document.createElement('button');
+  addR.className = 'add-node-btn';
+  addR.style.cssText = 'font-size:11.5px;padding:6px 10px;margin-top:5px;border-color:rgba(255,212,59,0.4);color:#ffd43b;';
+  addR.innerHTML = '+ เพิ่มขั้นตอน (ขวา)';
+  addR.onclick = () => openAddSplitNode(sheetIdx, nodeIdx, 'R');
+  rightBranch.appendChild(addR);
+
+  branchRow.appendChild(leftBranch);
+  branchRow.appendChild(div);
+  branchRow.appendChild(rightBranch);
+  container.appendChild(branchRow);
+
+  // Bottom join arrow
+  const joinArrow = document.createElement('div');
+  joinArrow.style.cssText = 'display:flex;justify-content:center;margin-top:4px;';
+  joinArrow.innerHTML = `<div class="arrow" style="opacity:0.5">
+    <div class="arrow-line" style="background:${color}"></div>
+    <div class="arrow-head" style="color:${color}">▼</div>
+  </div>`;
+  container.appendChild(joinArrow);
+
+  return container;
+}
+
+function makeSplitNodeEl(sheetIdx, nodeIdx, side, ni, n, color) {
+  const nEl = document.createElement('div');
+  nEl.className = 'node';
+  nEl.style.cssText = 'max-width:280px;';
+  nEl.innerHTML = `
+    <button class="node-del" onclick="deleteSplitNode(${sheetIdx},${nodeIdx},'${side}',${ni},event)" title="ลบ">✕</button>
+    <div class="node-actor" style="color:${color}">${esc(n.actor)}</div>
+    <div class="node-text">${esc(n.text).replace(/\n/g,'<br>')}</div>
+    ${n.note ? `<div class="node-note">📌 ${esc(n.note)}</div>` : ''}
+    <div class="edit-controls">
+      <button class="btn btn-outline btn-sm" onclick="cancelSplitEdit(${sheetIdx},${nodeIdx})">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveSplitNode(${sheetIdx},${nodeIdx},'${side}',${ni})">บันทึก</button>
+    </div>
+  `;
+  nEl.addEventListener('click', (e) => {
+    if (e.target.classList.contains('node-del') || e.target.closest('.edit-controls')) return;
+    if (!nEl.classList.contains('editing')) startEditSplitNode(sheetIdx, nodeIdx, side, ni, nEl, n);
+  });
+  return nEl;
+}
+
+function startEditSplitNode(sheetIdx, nodeIdx, side, ni, nEl, n) {
+  nEl.classList.add('editing');
+  const textDiv = nEl.querySelector('.node-text');
+  textDiv.innerHTML = `
+    <div style="font-size:10px;color:var(--text2);margin-bottom:3px">ผู้รับผิดชอบ</div>
+    <input class="form-input" id="spa-${sheetIdx}-${nodeIdx}-${side}-${ni}" value="${esc(n.actor)}" style="margin-bottom:7px;font-size:12px;padding:4px 9px">
+    <div style="font-size:10px;color:var(--text2);margin-bottom:3px">ขั้นตอน</div>
+    <textarea class="form-textarea" id="spt-${sheetIdx}-${nodeIdx}-${side}-${ni}" style="min-height:48px;font-size:13px">${n.text}</textarea>
+    <div style="font-size:10px;color:var(--text2);margin-top:4px;margin-bottom:2px">หมายเหตุ</div>
+    <input class="form-input" id="spn-${sheetIdx}-${nodeIdx}-${side}-${ni}" value="${esc(n.note)}" style="font-size:12px;padding:4px 9px">
+  `;
+}
+
+function saveSplitNode(sheetIdx, nodeIdx, side, ni) {
+  const key = side === 'L' ? 'leftNodes' : 'rightNodes';
+  sheets[sheetIdx].nodes[nodeIdx].split[key][ni] = {
+    actor: document.getElementById(`spa-${sheetIdx}-${nodeIdx}-${side}-${ni}`).value,
+    text: document.getElementById(`spt-${sheetIdx}-${nodeIdx}-${side}-${ni}`).value,
+    note: document.getElementById(`spn-${sheetIdx}-${nodeIdx}-${side}-${ni}`).value,
+    arrow: sheets[sheetIdx].nodes[nodeIdx].split[key][ni].arrow || '',
+  };
+  renderLane(sheetIdx);
+  showToast('บันทึกแล้ว ✓');
+}
+
+function cancelSplitEdit(sheetIdx, nodeIdx) { renderLane(sheetIdx); }
+
+function deleteSplitNode(sheetIdx, nodeIdx, side, ni, e) {
+  e.stopPropagation();
+  if (!confirm('ต้องการลบขั้นตอนนี้?')) return;
+  const key = side === 'L' ? 'leftNodes' : 'rightNodes';
+  sheets[sheetIdx].nodes[nodeIdx].split[key].splice(ni, 1);
+  renderLane(sheetIdx);
+  showToast('ลบแล้ว');
+}
+
+function startEditSplitArrow(sheetIdx, nodeIdx, side, ni, arrowEl, color) {
+  document.querySelectorAll('.arrow-editor').forEach(e => e.remove());
+  const key = side === 'L' ? 'leftNodes' : 'rightNodes';
+  const current = sheets[sheetIdx].nodes[nodeIdx].split[key][ni].arrow || '';
+  const wrap = document.getElementById(`splitarrow-${sheetIdx}-${nodeIdx}-${side}-${ni}`);
+  const editor = document.createElement('div');
+  editor.className = 'arrow-editor';
+  editor.innerHTML = `
+    <input id="spai-${sheetIdx}-${nodeIdx}-${side}-${ni}" type="text" value="${esc(current)}" placeholder="ข้อความบนลูกศร" maxlength="40">
+    <button class="arrow-editor-ok" onclick="saveSplitArrow(${sheetIdx},${nodeIdx},'${side}',${ni})">✓</button>
+    <button class="arrow-editor-clear" onclick="clearSplitArrow(${sheetIdx},${nodeIdx},'${side}',${ni})">✕</button>
+  `;
+  wrap.innerHTML = '';
+  wrap.appendChild(editor);
+  const inp = document.getElementById(`spai-${sheetIdx}-${nodeIdx}-${side}-${ni}`);
+  inp.focus(); inp.select();
+  inp.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); saveSplitArrow(sheetIdx, nodeIdx, side, ni); }
+    if (e.key === 'Escape') renderLane(sheetIdx);
+    e.stopPropagation();
+  };
+  setTimeout(() => {
+    document.addEventListener('click', function handler(ev) {
+      if (!editor.contains(ev.target) && !arrowEl.contains(ev.target)) {
+        renderLane(sheetIdx);
+        document.removeEventListener('click', handler);
+      }
+    });
+  }, 10);
+}
+
+function saveSplitArrow(sheetIdx, nodeIdx, side, ni) {
+  const key = side === 'L' ? 'leftNodes' : 'rightNodes';
+  const val = document.getElementById(`spai-${sheetIdx}-${nodeIdx}-${side}-${ni}`)?.value.trim() || '';
+  sheets[sheetIdx].nodes[nodeIdx].split[key][ni].arrow = val;
+  renderLane(sheetIdx);
+  showToast('บันทึกป้ายลูกศรแล้ว ✓');
+}
+
+function clearSplitArrow(sheetIdx, nodeIdx, side, ni) {
+  const key = side === 'L' ? 'leftNodes' : 'rightNodes';
+  sheets[sheetIdx].nodes[nodeIdx].split[key][ni].arrow = '';
+  renderLane(sheetIdx);
+}
+
+// ============================================================
+// SPLIT MODAL
+// ============================================================
+let splitModalCtx = { sheetIdx: 0, nodeIdx: 0 };
+
+function openSplitModal(sheetIdx, nodeIdx, e) {
+  if (e) e.stopPropagation();
+  splitModalCtx = { sheetIdx, nodeIdx };
+  const node = sheets[sheetIdx].nodes[nodeIdx];
+  const sp = node.split || {};
+  document.getElementById('splitLeftLabel').value = sp.leftLabel || 'ซ้าย (≤ 1,000)';
+  document.getElementById('splitRightLabel').value = sp.rightLabel || 'ขวา (> 1,000)';
+  document.getElementById('splitCondition').value = sp.condition || '';
+  openModal('splitModal');
+}
+
+function confirmSplit() {
+  const { sheetIdx, nodeIdx } = splitModalCtx;
+  const node = sheets[sheetIdx].nodes[nodeIdx];
+  const leftLabel = document.getElementById('splitLeftLabel').value.trim() || 'ซ้าย';
+  const rightLabel = document.getElementById('splitRightLabel').value.trim() || 'ขวา';
+  const condition = document.getElementById('splitCondition').value.trim();
+  if (!node.split) {
+    node.split = { leftLabel, rightLabel, condition, leftNodes: [], rightNodes: [] };
+  } else {
+    node.split.leftLabel = leftLabel;
+    node.split.rightLabel = rightLabel;
+    node.split.condition = condition;
+  }
+  closeModal('splitModal');
+  renderLane(sheetIdx);
+  showToast('ตั้งค่าสาขาแล้ว ✓');
+}
+
+function removeSplit() {
+  const { sheetIdx, nodeIdx } = splitModalCtx;
+  if (!confirm('ลบสาขาซ้าย-ขวาออก?')) return;
+  delete sheets[sheetIdx].nodes[nodeIdx].split;
+  closeModal('splitModal');
+  renderLane(sheetIdx);
+  showToast('ลบสาขาแล้ว');
+}
+
+let addSplitCtx = { sheetIdx: 0, nodeIdx: 0, side: 'L' };
+function openAddSplitNode(sheetIdx, nodeIdx, side) {
+  addSplitCtx = { sheetIdx, nodeIdx, side };
+  ['newSplitActor','newSplitText','newSplitNote'].forEach(id => document.getElementById(id).value = '');
+  const label = side === 'L'
+    ? (sheets[sheetIdx].nodes[nodeIdx].split.leftLabel || 'ซ้าย')
+    : (sheets[sheetIdx].nodes[nodeIdx].split.rightLabel || 'ขวา');
+  document.getElementById('addSplitModalTitle').textContent = `+ เพิ่มขั้นตอนฝั่ง ${label}`;
+  openModal('addSplitNodeModal');
+  setTimeout(() => document.getElementById('newSplitActor').focus(), 100);
+}
+
+function confirmAddSplitNode() {
+  const text = document.getElementById('newSplitText').value.trim();
+  if (!text) { alert('กรุณาระบุรายละเอียดขั้นตอน'); return; }
+  const { sheetIdx, nodeIdx, side } = addSplitCtx;
+  const key = side === 'L' ? 'leftNodes' : 'rightNodes';
+  sheets[sheetIdx].nodes[nodeIdx].split[key].push({
+    actor: document.getElementById('newSplitActor').value.trim(),
+    text,
+    note: document.getElementById('newSplitNote').value.trim(),
+    arrow: '',
+  });
+  closeModal('addSplitNodeModal');
+  renderLane(sheetIdx);
+  showToast('เพิ่มขั้นตอนแล้ว ✓');
+}
+
+// ============================================================
+// EDIT NODE
+// ============================================================
+function startEdit(sheetIdx, nodeIdx, nodeEl, node) {
+  nodeEl.classList.add('editing');
+  const textDiv = document.getElementById(`ntext-${sheetIdx}-${nodeIdx}`);
+  textDiv.innerHTML = `
+    <div style="font-size:10px;color:var(--text2);margin-bottom:3px">ผู้รับผิดชอบ</div>
+    <input class="form-input" id="ea-${sheetIdx}-${nodeIdx}" value="${esc(node.actor)}" style="margin-bottom:7px;font-size:12px;padding:4px 9px">
+    <div style="font-size:10px;color:var(--text2);margin-bottom:3px">ขั้นตอน</div>
+    <textarea class="form-textarea" id="et-${sheetIdx}-${nodeIdx}" style="min-height:54px;font-size:13px">${node.text}</textarea>
+    <div style="font-size:10px;color:var(--text2);margin-bottom:3px;margin-top:5px">หมายเหตุ</div>
+    <input class="form-input" id="en-${sheetIdx}-${nodeIdx}" value="${esc(node.note)}" style="font-size:12px;padding:4px 9px">
+    <div style="font-size:10px;color:var(--text2);margin-bottom:3px;margin-top:5px">ป้ายบนลูกศร</div>
+    <input class="form-input" id="ew-${sheetIdx}-${nodeIdx}" value="${esc(node.arrow)}" style="font-size:12px;padding:4px 9px">
+    <div style="margin-top:8px;">
+      <button class="btn btn-split btn-sm" onclick="openSplitModal(${sheetIdx},${nodeIdx},event)" style="font-size:11.5px;">⑂ ${node.split ? 'แก้ไขสาขาซ้าย-ขวา' : 'เพิ่มสาขาซ้าย-ขวา'}</button>
+    </div>
+  `;
+}
+
+function saveNode(sheetIdx, nodeIdx) {
+  const existing = sheets[sheetIdx].nodes[nodeIdx];
+  sheets[sheetIdx].nodes[nodeIdx] = {
+    actor: document.getElementById(`ea-${sheetIdx}-${nodeIdx}`).value,
+    text:  document.getElementById(`et-${sheetIdx}-${nodeIdx}`).value,
+    note:  document.getElementById(`en-${sheetIdx}-${nodeIdx}`).value,
+    arrow: document.getElementById(`ew-${sheetIdx}-${nodeIdx}`).value,
+    split: existing.split || undefined,
+  };
+  renderLane(sheetIdx);
+  showToast('บันทึกแล้ว ✓');
+}
+
+function cancelEdit(sheetIdx, nodeIdx) { renderLane(sheetIdx); }
+
+function deleteNode(sheetIdx, nodeIdx, e) {
+  e.stopPropagation();
+  if (!confirm('ต้องการลบขั้นตอนนี้?')) return;
+  sheets[sheetIdx].nodes.splice(nodeIdx, 1);
+  renderLane(sheetIdx);
+  showToast('ลบขั้นตอนแล้ว');
+}
+
+// ============================================================
+// ADD NODE MODAL
+// ============================================================
+function openAddNode(sheetIdx) {
+  addingToSheet = sheetIdx;
+  ['newActor','newText','newNote','newArrow'].forEach(id => document.getElementById(id).value = '');
+  openModal('addNodeModal');
+  setTimeout(() => document.getElementById('newActor').focus(), 100);
+}
+
+function confirmAddNode() {
+  const text = document.getElementById('newText').value.trim();
+  if (!text) { alert('กรุณาระบุรายละเอียดขั้นตอน'); return; }
+  sheets[addingToSheet].nodes.push({
+    actor: document.getElementById('newActor').value.trim(),
+    text,
+    note:  document.getElementById('newNote').value.trim(),
+    arrow: document.getElementById('newArrow').value.trim(),
+  });
+  closeModal('addNodeModal');
+  renderLane(addingToSheet);
+  showToast('เพิ่มขั้นตอนแล้ว ✓');
+}
+
+// ============================================================
+// ADD / DELETE SHEET
+// ============================================================
+function openAddSheet() {
+  document.getElementById('newSheetName').value = '';
+  document.getElementById('newSheetIcon').value = '📋';
+  openModal('addSheetModal');
+  setTimeout(() => document.getElementById('newSheetName').focus(), 100);
+}
+
+function confirmAddSheet() {
+  const name = document.getElementById('newSheetName').value.trim();
+  if (!name) { alert('กรุณาระบุชื่อชีท'); return; }
+  const icon = document.getElementById('newSheetIcon').value.trim() || '📋';
+  sheets.push({ id: 's' + (sheetIdCounter++), name, icon, nodes: [] });
+  closeModal('addSheetModal');
+  currentSheetIdx = sheets.length - 1;
+  renderTabs();
+  renderMain();
+  showToast(`เพิ่มชีท "${name}" แล้ว ✓`);
+}
+
+function deleteSheet(idx, e) {
+  if (e) e.stopPropagation();
+  if (sheets.length <= 1) { showToast('ต้องมีชีทอย่างน้อย 1 ชีท'); return; }
+  if (!confirm(`ต้องการลบชีท "${sheets[idx].name}"?`)) return;
+  sheets.splice(idx, 1);
+  if (currentSheetIdx >= sheets.length) currentSheetIdx = sheets.length - 1;
+  renderTabs();
+  renderMain();
+  showToast('ลบชีทแล้ว');
+}
+
+// ============================================================
+// SWITCH TAB
+// ============================================================
+function switchTab(idx) {
+  currentSheetIdx = idx;
+  document.querySelectorAll('.sheet').forEach((s, i) => s.classList.toggle('active', i === idx));
+  renderTabs();
+}
+
+// ============================================================
+// MODAL HELPERS
+// ============================================================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.addEventListener('click', (e) => {
+  ['addNodeModal','addSheetModal','moveNodeModal'].forEach(id => {
+    const el = document.getElementById(id);
+    if (e.target === el) closeModal(id);
+  });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') ['addNodeModal','addSheetModal','moveNodeModal'].forEach(id => closeModal(id));
+});
+
+// ============================================================
+// EXPORT
+// ============================================================
+function exportFile() {
+  const sheetsJson = JSON.stringify(sheets);
+  // Fetch the page's own source to get the original JS (outerHTML loses script content after runtime changes)
+  fetch(location.href)
+    .then(r => r.text())
+    .catch(() => null)
+    .then(sourceHtml => {
+      let html;
+      if (sourceHtml && sourceHtml.includes('SHEETS_START')) {
+        // Use fetched source — replace between markers
+        html = sourceHtml.replace(
+          /\/\*SHEETS_START\*\/[\s\S]*?\/\*SHEETS_END\*\//,
+          `/*SHEETS_START*/sheets = ${sheetsJson};/*SHEETS_END*/`
+        );
+      } else {
+        // Fallback: use outerHTML with marker replacement
+        html = document.documentElement.outerHTML;
+        html = html.replace(
+          /\/\*SHEETS_START\*\/[\s\S]*?\/\*SHEETS_END\*\//,
+          `/*SHEETS_START*/sheets = ${sheetsJson};/*SHEETS_END*/`
+        );
+      }
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0,16).replace('T','_').replace(':','');
+      a.download = `flow_งานประชุม_${stamp}.html`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('บันทึกไฟล์เรียบร้อย 💾');
+    });
+}
+
+// ============================================================
+// IMPORT
+// ============================================================
+function openImport() { document.getElementById('fileImport').click(); }
+
+function importFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const html = ev.target.result;
+    const match = html.match(/sheets = (\[[\s\S]*?\])\s*;/);
+    if (match) {
+      try {
+        sheets = JSON.parse(match[1]);
+        currentSheetIdx = 0;
+        renderTabs(); renderMain();
+        showToast('เปิดไฟล์สำเร็จ ✓');
+      } catch { showToast('ไม่สามารถอ่านข้อมูลจากไฟล์'); }
+    } else { showToast('ไม่พบข้อมูล Flow ในไฟล์'); }
+  };
+  reader.readAsText(file, 'utf-8');
+  e.target.value = '';
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function esc(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ============================================================
+// MOVE NODE
+// ============================================================
+let movingSheet = -1, movingNode = -1;
+
+function openMoveNode(sheetIdx, nodeIdx, e, dir) {
+  e.stopPropagation();
+  const nodes = sheets[sheetIdx].nodes;
+  const total = nodes.length;
+  // Quick move: single step
+  if (total <= 2) {
+    // Just swap directly
+    const newIdx = dir === 'up' ? nodeIdx - 1 : nodeIdx + 1;
+    if (newIdx < 0 || newIdx >= total) return;
+    moveNode(sheetIdx, nodeIdx, newIdx);
+    return;
+  }
+  // Show modal for skip-step selection
+  movingSheet = sheetIdx;
+  movingNode = nodeIdx;
+  const currentNode = nodes[nodeIdx];
+  document.getElementById('moveCurrent').textContent = `ขั้นที่ ${nodeIdx+1}: ${currentNode.text.substring(0,30)}`;
+  const grid = document.getElementById('movePosGrid');
+  grid.innerHTML = '';
+  nodes.forEach((n, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'move-pos-btn' + (i === nodeIdx ? ' current' : '');
+    const shortText = n.text.replace(/<br>/g,' ').substring(0, 20);
+    btn.innerHTML = `<span class="pos-num">${i+1}</span><span class="pos-text">${shortText}</span>`;
+    if (i !== nodeIdx) {
+      btn.onclick = () => { moveNode(sheetIdx, nodeIdx, i); closeModal('moveNodeModal'); };
+    }
+    grid.appendChild(btn);
+  });
+  openModal('moveNodeModal');
+}
+
+function moveNode(sheetIdx, fromIdx, toIdx) {
+  const nodes = sheets[sheetIdx].nodes;
+  if (toIdx < 0 || toIdx >= nodes.length || toIdx === fromIdx) return;
+  const [node] = nodes.splice(fromIdx, 1);
+  nodes.splice(toIdx, 0, node);
+  renderLane(sheetIdx);
+  showToast(`ย้ายขั้นตอนไปตำแหน่ง ${toIdx+1} แล้ว ✓`);
+}
+
+
+// ============================================================
+// PRINT FEATURE
+// ============================================================
+let sigCount = 3;
+let sigNames = ['','',''];
+let printFlowSelection = [];
+
+function openPrintModal() {
+  // Build checkboxes for each sheet
+  printFlowSelection = sheets.map(() => true);
+  const checksDiv = document.getElementById('printFlowChecks');
+  checksDiv.innerHTML = sheets.map((s, i) => `
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" checked onchange="printFlowSelection[${i}]=this.checked" style="width:15px;height:15px;accent-color:var(--accent1)">
+      <span>${s.icon || '📋'} ${esc(s.name)}</span>
+    </label>
+  `).join('');
+  renderSigNamesArea();
+  openModal('printModal');
+}
+
+function changeSigCount(delta) {
+  sigCount = Math.max(1, Math.min(8, sigCount + delta));
+  document.getElementById('sigCountDisplay').textContent = sigCount;
+  while (sigNames.length < sigCount) sigNames.push('');
+  sigNames = sigNames.slice(0, sigCount);
+  renderSigNamesArea();
+}
+
+function renderSigNamesArea() {
+  const area = document.getElementById('sigNamesArea');
+  area.innerHTML = Array.from({length: sigCount}, (_, i) => `
+    <input class="form-input" placeholder="ชื่อผู้ลงชื่อคนที่ ${i+1} (ไม่บังคับ)"
+      value="${esc(sigNames[i] || '')}"
+      oninput="sigNames[${i}]=this.value"
+      style="font-size:12.5px;padding:5px 10px">
+  `).join('');
+}
+
+function doPrint() {
+  closeModal('printModal');
+
+  // Build print HTML
+  const today = new Date().toLocaleDateString('th-TH', {year:'numeric',month:'long',day:'numeric'});
+  const selectedSheets = sheets.filter((_,i) => printFlowSelection[i]);
+
+  if (!selectedSheets.length) { showToast('กรุณาเลือก Flow อย่างน้อย 1 รายการ'); return; }
+
+  let pagesHTML = '';
+
+  selectedSheets.forEach((sheet, pi) => {
+    const color = PALETTE[sheets.indexOf(sheet) % PALETTE.length];
+
+    // Build steps (including split branches)
+    function buildPrintSplitNodes(nodes, color, prefix) {
+      if (!nodes || !nodes.length) return '<div style="font-size:9pt;color:#888;font-style:italic;padding:6px 10px;">— ไม่มีขั้นตอน —</div>';
+      return nodes.map((n, ni) => {
+        const arrowHtml = ni > 0 && n.arrow ? `<div style="text-align:center;font-size:8pt;color:${color};background:#f5f7ff;border:1px solid #d0d9f5;border-radius:4px;padding:1px 7px;margin:2px auto;display:inline-block;">${esc(n.arrow)}</div><div style="text-align:center;font-size:10pt;color:#aaa;">▼</div>` : (ni > 0 ? '<div style="text-align:center;font-size:10pt;color:#aaa;">▼</div>' : '');
+        const noteHtml = n.note ? `<div class="print-step-note">📌 ${esc(n.note)}</div>` : '';
+        return `${arrowHtml}<div class="print-step" style="border-left:3px solid ${color};padding-left:6px;">
+          <div class="print-step-body" style="border:none;padding:4px 0;">
+            <div class="print-step-actor" style="color:${color}">${esc(n.actor || '')}</div>
+            <div class="print-step-text">${esc(n.text || '').replace(/\n/g,'<br>')}</div>
+            ${noteHtml}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    let stepsHTML = '';
+    let stepNum = 1;
+    sheet.nodes.forEach((node, ni) => {
+      const arrowLabel = node.arrow ? node.arrow.trim() : '';
+      const noteHtml = node.note ? `<div class="print-step-note">📌 ${esc(node.note)}</div>` : '';
+      const splitBadge = node.split ? `<div style="font-size:8.5pt;color:#2255cc;background:#eef2ff;border:1px solid #c7d3f5;border-radius:10px;padding:1px 8px;display:inline-block;margin-top:3px;">⑂ แยกเส้นทาง: ${esc(node.split.leftLabel||'ซ้าย')} / ${esc(node.split.rightLabel||'ขวา')}</div>` : '';
+      stepsHTML += `
+        <div class="print-step">
+          <div class="print-step-num">${stepNum++}</div>
+          <div class="print-step-body">
+            <div class="print-step-actor">${esc(node.actor || '')}</div>
+            <div class="print-step-text">${esc(node.text || '').replace(/\n/g,'<br>')}</div>
+            ${noteHtml}
+            ${splitBadge}
+          </div>
+        </div>`;
+
+      // Render split branches inline
+      if (node.split) {
+        const sp = node.split;
+        const leftColor = '#1a9c6e';
+        const rightColor = '#b5860d';
+        stepsHTML += `
+        <div class="print-arrow"><div style="display:flex;flex-direction:column;align-items:center"><div class="print-arrow-line"></div><div class="print-arrow-head">▼</div></div></div>
+        <div style="display:flex;gap:0;margin-bottom:8px;break-inside:avoid;">
+          <div style="flex:1;border:1.5px solid #1a9c6e;border-radius:8px;padding:10px 12px;margin-right:6px;background:#f0faf7;">
+            <div style="font-size:8.5pt;font-weight:700;color:${leftColor};background:#d4f4ea;border:1px solid #a3e6ce;border-radius:10px;padding:1px 8px;display:inline-block;margin-bottom:6px;">${esc(sp.leftLabel||'ซ้าย')}</div>
+            ${buildPrintSplitNodes(sp.leftNodes, leftColor, 'L')}
+          </div>
+          <div style="flex:1;border:1.5px solid #b5860d;border-radius:8px;padding:10px 12px;margin-left:6px;background:#fdfaf0;">
+            <div style="font-size:8.5pt;font-weight:700;color:${rightColor};background:#fef3cd;border:1px solid #f0d080;border-radius:10px;padding:1px 8px;display:inline-block;margin-bottom:6px;">${esc(sp.rightLabel||'ขวา')}</div>
+            ${buildPrintSplitNodes(sp.rightNodes, rightColor, 'R')}
+          </div>
+        </div>`;
+      }
+
+      if (ni < sheet.nodes.length - 1) {
+        stepsHTML += `<div class="print-arrow">
+          <div style="display:flex;flex-direction:column;align-items:center">
+            <div class="print-arrow-line"></div>
+            ${arrowLabel ? `<div class="print-arrow-label">${esc(arrowLabel)}</div>` : ''}
+            <div class="print-arrow-head">▼</div>
+          </div>
+        </div>`;
+      }
+    });
+
+    // Recognition table
+    let recHTML = '';
+    if (sheet.recognition && sheet.recognition.length) {
+      const h1 = sheet.recHeader1 || 'รายการ';
+      const h2 = sheet.recHeader2 || 'เกณฑ์';
+      recHTML = `<table class="print-rec-table">
+        <tr><th>${esc(h1)}</th><th>${esc(h2)}</th></tr>
+        ${sheet.recognition.map(r=>`<tr><td>${esc(r.label)}</td><td>${esc(r.detail)}</td></tr>`).join('')}
+      </table>`;
+    }
+
+    // Notes
+    let notesHTML = '';
+    if (sheet.notes && sheet.notes.length) {
+      notesHTML = `<div class="print-notes-section">
+        <div class="print-notes-title">📝 หมายเหตุ</div>
+        ${sheet.notes.map(n=>`<div class="print-note-row">${esc(n)}</div>`).join('')}
+      </div>`;
+    }
+
+    // Signature boxes
+    const sigBoxes = Array.from({length: sigCount}, (_, i) => {
+      const name = sigNames[i] ? sigNames[i] : '';
+      return `<div class="print-sig-box">
+        <div class="print-sig-line"></div>
+        <div class="print-sig-name">${esc(name)}</div>
+        <div class="print-sig-label">ลายเซ็น / วันที่</div>
+      </div>`;
+    }).join('');
+
+    pagesHTML += `<div class="print-page">
+      <div class="print-header" style="display:flex;justify-content:space-between;align-items:flex-end">
+        <div>
+          <div class="print-title">สรุป Flow การทำงาน — ระบบบัญชีและการเงิน</div>
+          <div class="print-subtitle">เอกสารแจกแผนก (สงวนลิขสิทธิ์ภายใน)</div>
+        </div>
+        <div class="print-date">วันที่พิมพ์: ${today}</div>
+      </div>
+
+      <div class="print-flow-title" style="border-left-color:${color}">
+        ${sheet.icon || '📋'} ${esc(sheet.name)}
+      </div>
+
+      ${stepsHTML}
+      ${recHTML}
+      ${notesHTML}
+
+      <div class="print-sig-section">
+        <div class="print-sig-title">ผู้รับทราบ / ลงนาม</div>
+        <div class="print-sig-grid">${sigBoxes}</div>
+      </div>
+    </div>`;
+  });
+
+  // Inject into printArea
+  let printDiv = document.getElementById('printArea');
+  if (!printDiv) {
+    printDiv = document.createElement('div');
+    printDiv.id = 'printArea';
+    document.body.appendChild(printDiv);
+  }
+  printDiv.innerHTML = pagesHTML;
+
+  setTimeout(() => {
+    window.print();
+    showToast('กำลังเปิดหน้าต่างพิมพ์… ✓');
+  }, 120);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderTabs();
+renderMain();
+</script>
+
+
+<div id="printArea"><div class="print-page">
+      <div class="print-header" style="display:flex;justify-content:space-between;align-items:flex-end">
+        <div>
+          <div class="print-title">สรุป Flow การทำงาน — ระบบบัญชีและการเงิน</div>
+          <div class="print-subtitle">เอกสารแจกแผนก (สงวนลิขสิทธิ์ภายใน)</div>
+        </div>
+        <div class="print-date">วันที่พิมพ์: 5 มิถุนายน 2569</div>
+      </div>
+
+      <div class="print-flow-title" style="border-left-color:#4f8ef7">
+        🪙 Flow 1: เงินสดย่อย
+      </div>
+
+      
+        <div class="print-step">
+          <div class="print-step-num">1</div>
+          <div class="print-step-body">
+            <div class="print-step-actor">ผู้เบิกเงิน</div>
+            <div class="print-step-text">จัดเตรียมเอกสารสำหรับการเบิกเงิน</div>
+            
+            <div style="font-size:8.5pt;color:#2255cc;background:#eef2ff;border:1px solid #c7d3f5;border-radius:10px;padding:1px 8px;display:inline-block;margin-top:3px;">⑂ แยกเส้นทาง: เบิกเงินสดย่อย (≤ 1,000) / ตีเช็คตามรอบ (&gt; 1,000)</div>
+          </div>
+        </div>
+        <div class="print-arrow"><div style="display:flex;flex-direction:column;align-items:center"><div class="print-arrow-line"></div><div class="print-arrow-head">▼</div></div></div>
+        <div style="display:flex;gap:0;margin-bottom:8px;break-inside:avoid;">
+          <div style="flex:1;border:1.5px solid #1a9c6e;border-radius:8px;padding:10px 12px;margin-right:6px;background:#f0faf7;">
+            <div style="font-size:8.5pt;font-weight:700;color:#1a9c6e;background:#d4f4ea;border:1px solid #a3e6ce;border-radius:10px;padding:1px 8px;display:inline-block;margin-bottom:6px;">เบิกเงินสดย่อย (≤ 1,000)</div>
+            <div class="print-step" style="border-left:3px solid #1a9c6e;padding-left:6px;">
+          <div class="print-step-body" style="border:none;padding:4px 0;">
+            <div class="print-step-actor" style="color:#1a9c6e">ผู้เบิกเงิน</div>
+            <div class="print-step-text">เอกสารประกอบการเบิกเงิน<br>-ใบเบิกเงินสดย่อย (ต้องเขียนแผนกจัดสรรด้วย)<br>-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)<br>*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง<br>-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)<br>-รูปถ่ายสินค้า(ถ้ามี)</div>
+            
+          </div>
+        </div><div style="text-align:center;font-size:8pt;color:#1a9c6e;background:#f5f7ff;border:1px solid #d0d9f5;border-radius:4px;padding:1px 7px;margin:2px auto;display:inline-block;">ตรวจสอบเอกสารการเบิกเงิน</div><div style="text-align:center;font-size:10pt;color:#aaa;">▼</div><div class="print-step" style="border-left:3px solid #1a9c6e;padding-left:6px;">
+          <div class="print-step-body" style="border:none;padding:4px 0;">
+            <div class="print-step-actor" style="color:#1a9c6e">แผนกบัญชี</div>
+            <div class="print-step-text">ดำเนินการจ่ายเงินสดย่อย</div>
+            <div class="print-step-note">📌 หากเอกสารไม่เรียบร้อย แผนกบัญชีจะตีกลับทันทีและต้องทำการเบิกใหม่</div>
+          </div>
+        </div>
+          </div>
+          <div style="flex:1;border:1.5px solid #b5860d;border-radius:8px;padding:10px 12px;margin-left:6px;background:#fdfaf0;">
+            <div style="font-size:8.5pt;font-weight:700;color:#b5860d;background:#fef3cd;border:1px solid #f0d080;border-radius:10px;padding:1px 8px;display:inline-block;margin-bottom:6px;">ตีเช็คตามรอบ (&gt; 1,000)</div>
+            <div class="print-step" style="border-left:3px solid #b5860d;padding-left:6px;">
+          <div class="print-step-body" style="border:none;padding:4px 0;">
+            <div class="print-step-actor" style="color:#b5860d">ผู้เบิกเงิน</div>
+            <div class="print-step-text">เอกสารประกอบการเบิกเงิน<br>-ใบเบิกเงินสดย่อย<br>-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)<br>*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง<br>-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)<br>-รูปถ่ายสินค้า(ถ้ามี)</div>
+            
+          </div>
+        </div><div style="text-align:center;font-size:8pt;color:#b5860d;background:#f5f7ff;border:1px solid #d0d9f5;border-radius:4px;padding:1px 7px;margin:2px auto;display:inline-block;">ตรวจสอบเอกสารการเบิกเงิน</div><div style="text-align:center;font-size:10pt;color:#aaa;">▼</div><div class="print-step" style="border-left:3px solid #b5860d;padding-left:6px;">
+          <div class="print-step-body" style="border:none;padding:4px 0;">
+            <div class="print-step-actor" style="color:#b5860d">แผนกบัญชี</div>
+            <div class="print-step-text">ต้องส่งเอกสารการเบิกเงินภายในวันที่ 10 ของทุกเดือน ก่อนเวลา 12.00 น.</div>
+            <div class="print-step-note">📌 หากเลยเวลาที่กำหนด จะถูกปัดไปได้เงินในรอบเดือนถัดไปทันที</div>
+          </div>
+        </div>
+          </div>
+        </div><div class="print-arrow">
+          <div style="display:flex;flex-direction:column;align-items:center">
+            <div class="print-arrow-line"></div>
+            
+            <div class="print-arrow-head">▼</div>
+          </div>
+        </div>
+        <div class="print-step">
+          <div class="print-step-num">2</div>
+          <div class="print-step-body">
+            <div class="print-step-actor">ผู้ทำเบิก</div>
+            <div class="print-step-text">จัดเตรียมเอกสารสำหรับการเบิกเงิน</div>
+            
+            
+          </div>
+        </div><div class="print-arrow">
+          <div style="display:flex;flex-direction:column;align-items:center">
+            <div class="print-arrow-line"></div>
+            <div class="print-arrow-label">การเบิกและเคลียร์เงินทดรองจ่าย</div>
+            <div class="print-arrow-head">▼</div>
+          </div>
+        </div>
+        <div class="print-step">
+          <div class="print-step-num">3</div>
+          <div class="print-step-body">
+            <div class="print-step-actor">ผู้เบิกเงิน</div>
+            <div class="print-step-text">เอกสารประกอบการเบิกเงิน<br>-ใบเบิกค่าใช้จ่ายในการเดินทางปฎิบัติงาน<br>-เอกสารแนบ (ถ้ามี)<br>-บันทึกข้อความ (ถ้ามี)<br>-ใบสรุปค่าใช้จ่ายในการเดินทาง (ถ้ามี)</div>
+            
+            
+          </div>
+        </div><div class="print-arrow">
+          <div style="display:flex;flex-direction:column;align-items:center">
+            <div class="print-arrow-line"></div>
+            <div class="print-arrow-label">การเบิกเงินทดรองจ่าย</div>
+            <div class="print-arrow-head">▼</div>
+          </div>
+        </div>
+        <div class="print-step">
+          <div class="print-step-num">4</div>
+          <div class="print-step-body">
+            <div class="print-step-actor">ผู้เบิกเงิน</div>
+            <div class="print-step-text">หลังจากดำเนินการเสร็จ จะต้องเอาเอกสาร<br>เอกสารประกอบการเคลียร์เงินทดรองจ่าย<br>-ใบสรุปค่าใช้จ่ายในการเดินทาง (ถ้ามี)<br>-ใบกำกับภาษี/ใบเสร็จรับเงิน(ถ้ามีใบกำกับภาษีต้องCopyมาเพิ่มอีก1ใบ)<br>*กรณีเป็นกระดาษคาบอร์นต้องถ่ายเอกสารพร้อมเอกสารตัวจริง<br>-ใบรับรองแทนใบเสร็จรับเงิน(กรณีไมไ่ด้รับใบเสร็จรับเงิน)<br>-รูปถ่ายสินค้า(ถ้ามี)<br>-สลิปการโอนเงินคืน (กรณีมีเงินเหลือ) *ต้องมาพร้อมเอกสารใบเคลียร์เงินทดรองจ่าย</div>
+            
+            
+          </div>
+        </div><div class="print-arrow">
+          <div style="display:flex;flex-direction:column;align-items:center">
+            <div class="print-arrow-line"></div>
+            <div class="print-arrow-label">เคลียร์เงินทดรองจ่าย ภายใน 7วัน</div>
+            <div class="print-arrow-head">▼</div>
+          </div>
+        </div>
+        <div class="print-step">
+          <div class="print-step-num">5</div>
+          <div class="print-step-body">
+            <div class="print-step-actor">แผนกบัญชี</div>
+            <div class="print-step-text">ทำหน้าที่รับเอกสารและตรวจสอบจำนวนเงินที่โอนคืน</div>
+            <div class="print-step-note">📌 หากเอกสารไม่ครบและมีการโอนเงินที่ขาดมา จะถือว่าไม่มีเอกสารการเคลียร์</div>
+            
+          </div>
+        </div>
+      
+      
+
+      <div class="print-sig-section">
+        <div class="print-sig-title">ผู้รับทราบ / ลงนาม</div>
+        <div class="print-sig-grid"><div class="print-sig-box">
+        <div class="print-sig-line"></div>
+        <div class="print-sig-name"></div>
+        <div class="print-sig-label">ลายเซ็น / วันที่</div>
+      </div><div class="print-sig-box">
+        <div class="print-sig-line"></div>
+        <div class="print-sig-name"></div>
+        <div class="print-sig-label">ลายเซ็น / วันที่</div>
+      </div><div class="print-sig-box">
+        <div class="print-sig-line"></div>
+        <div class="print-sig-name"></div>
+        <div class="print-sig-label">ลายเซ็น / วันที่</div>
+      </div></div>
+      </div>
+    </div></div></body></html>
